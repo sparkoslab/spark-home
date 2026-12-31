@@ -105,7 +105,7 @@ class Kasa(Adapter):
         if link.dev:
             return link.dev
         d = link.conf
-        address = await asyncio.get_running_loop().run_in_executor(None, look_up, d["host"])
+        address = (await asyncio.get_running_loop().run_in_executor(None, look_up, d["host"]))[0]
         dev = await kasa.Discover.discover_single(address, port=d.get("port"), credentials=sign_in(self.options), discovery_timeout=ANSWER, timeout=ANSWER)
         if dev is None:
             raise DeviceError("no answer. Is it plugged in?")
@@ -218,7 +218,7 @@ class Kasa(Adapter):
         if kasa is None:
             raise DeviceError("python-kasa isn't installed yet")
         if address:
-            address = look_up(address)
+            address = look_up(address)[0]
 
         async def search():
             out, odd = [], []

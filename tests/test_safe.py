@@ -23,7 +23,7 @@ class Local(unittest.TestCase):
         with names("192.168.1.50", "8.8.8.8"), self.assertRaises(safe.NotLocal):
             safe.look_up("two-faced.example")
         with names("8.8.8.8"):
-            self.assertEqual(safe.look_up("x.example", allow_internet=True), "8.8.8.8")
+            self.assertEqual(safe.look_up("x.example", allow_internet=True), ["8.8.8.8"])
 
     def test_nothing_is_sent_outside(self):
         with names("8.8.8.8"), mock.patch("socket.create_connection") as call:
@@ -36,6 +36,30 @@ class Local(unittest.TestCase):
             with self.assertRaises(safe.DeviceError):
                 safe.ask("http://lamp.example:81/")
             self.assertEqual(call.call_args[0][0], ("192.168.1.50", 81))
+
+    def test_localhost_with_two_addresses(self):
+        """A Mac answers "localhost" with ::1 first; a device program that listens on 127.0.0.1 only must still be found."""
+        w = Web(self, {("GET", "/ok"): {"a": 1}})
+        url, real, dialed = w.url.replace("127.0.0.1", "localhost") + "/ok", socket.getaddrinfo, []
+
+        def look(host, port, *a, **k):
+            if host != "localhost":
+                dialed.append(host)                          # create_connection looks up the bare address it was given
+                return real(host, port, *a, **k)
+            return [(socket.AF_INET6, 1, 6, "", ("::1", port, 0, 0)), (socket.AF_INET, 1, 6, "", ("127.0.0.1", port))]
+        with mock.patch("socket.getaddrinfo", look):
+            self.assertEqual(safe.ask_json(url), {"a": 1})
+        self.assertEqual(dialed, ["::1", "127.0.0.1"])
+        self.assertEqual(safe.ask_json(url), {"a": 1})        # and with this computer's own answer
+
+    def test_no_address_answers(self):
+        with names("::1", "127.0.0.1"), mock.patch("socket.create_connection", side_effect=ConnectionRefusedError(61, "Connection refused")) as call:
+            with self.assertRaisesRegex(safe.DeviceError, "can't reach it"):
+                safe.ask("http://localhost:81/")
+            self.assertEqual(call.call_count, 2)
+        with names("::1", "8.8.8.8"), mock.patch("socket.create_connection") as call, self.assertRaises(safe.NotLocal):
+            safe.ask("http://two-faced.example/")
+        call.assert_not_called()
 
     def test_bad_addresses(self):
         for u in ("", None, "file:///etc/passwd", "http://", "192.168.1.50", "http://h:x/", "http://h/a b", "http://h/\r\nX: y"):

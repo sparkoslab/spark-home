@@ -31,14 +31,25 @@ def is_local(address):
 
 
 def look_up(host, port=0, allow_internet=False):
-    """The address to connect to. Raises NotLocal when any address behind this name is on the internet."""
+    """The addresses to connect to. Raises NotLocal when any address behind this name is on the internet."""
     try:
         found = [a[4][0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
     except (OSError, UnicodeError):
         raise DeviceError("can't find %s on your network" % host) from None
     if not allow_internet and not all(is_local(a) for a in found):
         raise NotLocal("%s is not on your home network, so Spark Home won't talk to it" % host)
-    return found[0]
+    return list(dict.fromkeys(found))
+
+
+def connect(host, port, timeout, allow_internet=False):
+    """A connection to the first checked address that answers. "localhost" is often two addresses, and most programs listen on one."""
+    error = None
+    for address in look_up(host, port, allow_internet):
+        try:
+            return socket.create_connection((address, port), timeout=timeout)
+        except OSError as e:
+            error = e
+    raise error
 
 
 def split(url):
@@ -55,7 +66,6 @@ def split(url):
 def ask(url, method="GET", body=None, headers=None, timeout=6, allow_internet=False, self_signed=False):
     """One request. Returns (content type, bytes). Anything but a 2xx answer is a DeviceError."""
     u, port = split(url)
-    address = look_up(u.hostname, port, allow_internet)
     head = {"Connection": "close", **(headers or {})}
     if u.username is not None:
         pair = "%s:%s" % (urllib.parse.unquote(u.username), urllib.parse.unquote(u.password or ""))
@@ -66,7 +76,7 @@ def ask(url, method="GET", body=None, headers=None, timeout=6, allow_internet=Fa
         head["Content-Type"] = "application/json"
     conn = http.client.HTTPConnection(u.hostname, port, timeout=timeout)
     try:
-        sock = socket.create_connection((address, port), timeout=timeout)
+        sock = connect(u.hostname, port, timeout, allow_internet)
         conn.sock = sock                                     # closed with the connection from here on
         if u.scheme == "https":
             tls = ssl.create_default_context()
