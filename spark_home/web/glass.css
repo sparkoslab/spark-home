@@ -1,14 +1,15 @@
-/* Spark OS Lab dark glass: a pure black canvas, near-clear glass, light on the edges. Shared by all Spark OS Lab apps. */
+/* Spark OS Lab dark glass: a pure black canvas, near-clear glass, razor-thin ice-blue edges. */
 :root {
   color-scheme: dark;
-  --txt: #f3f8fb; --dim: rgba(214,230,240,.68); --faint: rgba(214,230,240,.5); --line: rgba(206,229,244,.11);
+  --txt: #f3f8fb; --dim: rgba(214,230,240,.68); --faint: rgba(214,230,240,.5); --line: rgba(170,230,255,.16);
+  --hair: rgba(170,230,255,.2); --hair-lit: rgba(170,230,255,.42);
   --ice: #50d7ff; --ok: #7dffc0; --warn: #ffc86e; --bad: #ff8576;
-  --panel: linear-gradient(180deg, rgba(228,246,255,.065), transparent min(20%, 22px)), rgba(205,238,255,.03);
-  --sub: linear-gradient(180deg, rgba(228,246,255,.11), transparent min(20%, 10px)), rgba(205,238,255,.045);
-  --on: linear-gradient(180deg, rgba(228,246,255,.17), transparent min(20%, 12px)), rgba(40,155,255,.22);
-  --smoke: linear-gradient(180deg, rgba(228,246,255,.08), transparent min(20%, 20px)), rgba(4,8,11,.8);
-  --rim: inset 0 0 0 1px rgba(210,240,255,.16), inset 0 1px .5px rgba(255,255,255,.34), inset 0 -1px .5px rgba(100,215,255,.14);
-  --lit: inset 0 0 0 1px rgba(150,226,255,.42), inset 0 1px .5px rgba(255,255,255,.66), inset 0 -1px .5px rgba(100,215,255,.4), 0 0 20px -6px rgba(80,205,255,.45);
+  --panel: linear-gradient(180deg, rgba(214,242,255,.05), transparent min(24%, 34px)), linear-gradient(180deg, rgba(120,205,255,.022), transparent);
+  --sub: linear-gradient(180deg, rgba(214,242,255,.1), transparent min(40%, 14px)), rgba(140,215,255,.03);
+  --on: linear-gradient(180deg, rgba(228,246,255,.2), transparent min(45%, 16px)), rgba(40,155,255,.2);
+  --smoke: linear-gradient(180deg, rgba(228,246,255,.08), transparent min(24%, 26px)), rgba(0,0,0,.78);
+  --rim: inset 0 0 0 1px var(--hair), inset 0 1px 0 rgba(235,250,255,.3);
+  --lit: inset 0 0 0 1px var(--hair-lit), inset 0 1px 0 rgba(255,255,255,.62), 0 0 20px -6px rgba(80,205,255,.5);
   --drop: 0 12px 28px rgba(0,0,0,.5); --blur: blur(26px) saturate(170%);
   --bar: linear-gradient(90deg, rgba(20,120,205,.7), #62c8ff 58%, #edf8ff);
   --pearl: radial-gradient(circle at 34% 26%, #fff, #f2f8fb 42%, #cddbe4 78%, #b4c6d2);
@@ -25,14 +26,14 @@ a { color: #a8e3ff; }
 .dim { color: var(--dim); } .grow { flex: 1; min-width: 0; } .row { display: flex; align-items: center; gap: 10px; }
 .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.glass { position: relative; background: var(--panel); border-radius: var(--r); box-shadow: var(--rim), var(--drop); }
+.glass { position: relative; background: var(--panel); border-radius: var(--r); box-shadow: var(--rim); }
 .glass.float { background: var(--smoke); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 /* a small tight shine on the top left and bottom right corners */
 .glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px; opacity: .6;
   background: radial-gradient(44px 30px at 0 0, rgba(255,255,255,.85), rgba(255,255,255,.3) 45%, transparent), radial-gradient(30px 22px at 100% 100%, rgba(170,230,255,.35), transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
-button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--sub); color: var(--txt);
+button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--sub); color: var(--txt);
   font: 600 14.5px/1 inherit; font-family: inherit; box-shadow: var(--rim); cursor: pointer; text-decoration: none; transition: transform .4s var(--spring), box-shadow .25s, background-color .2s; }
 button:active { transform: scale(.97); transition-duration: .08s; }
 button:disabled { opacity: .4; cursor: default; }
@@ -52,13 +53,13 @@ input::placeholder { color: var(--faint); }
 .pill.live { background: var(--on); box-shadow: var(--lit); color: #fff; } .pill.live::before { animation: breathe 2.2s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .35; } }
 
-.toggle { position: relative; width: 50px; height: 30px; min-height: 0; padding: 0; border-radius: 99px; background: rgba(205,238,255,.05); flex: none; }
+.toggle { position: relative; width: 50px; height: 30px; min-height: 0; padding: 0; border-radius: 99px; background: #000; flex: none; }
 .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--pearl); box-shadow: 0 2px 6px rgba(0,0,0,.55); transition: transform .4s var(--spring); }
-.toggle[aria-checked="true"] { background: linear-gradient(180deg, rgba(228,246,255,.3), transparent 40%), rgba(40,165,255,.55); box-shadow: var(--lit); }
+.toggle[aria-checked="true"] { background: radial-gradient(80% 120% at 10% 0, rgba(96,194,255,.62), transparent 90%), linear-gradient(90deg, #0b3a63, #1c86c4); box-shadow: var(--lit); }
 .toggle[aria-checked="true"]::after { transform: translateX(20px); }
 
-.seg { display: flex; padding: 4px; gap: 3px; border-radius: 15px; background: rgba(205,238,255,.03); box-shadow: var(--rim); }
-.seg button { flex: 1; min-height: 36px; padding: 0 12px; border-radius: 11px; background: none; box-shadow: none; color: var(--dim); font-size: 13.5px; white-space: nowrap; }
+.seg { display: flex; padding: 4px; gap: 3px; border-radius: 99px; background: var(--sub); box-shadow: var(--rim); }
+.seg button { flex: 1; min-height: 36px; padding: 0 14px; border-radius: 99px; background: none; box-shadow: none; color: var(--dim); font-size: 13.5px; white-space: nowrap; }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--on); box-shadow: var(--lit); color: #fff; }
 
 .h { margin: 22px 3px 10px; font-size: 12.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }

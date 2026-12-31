@@ -8,7 +8,9 @@ The rest of the app only sees these methods. State is a small dict per device, a
     remote    buttons ["Power", ...]                  one way: nothing comes back
     orb       faces [...], dim
     printer   picture                                 state: job, percent, minutes, layer, layers, nozzle, bed, stage
-    camera    picture
+    camera    picture                                 state: rec, true only while something really records
+              ptz {zoom [low, high]}                  look, gimbal, sleep; state: pan, tilt, zoom, asleep. "window" in ptz means the
+                                                      picture is the whole scene and the page shows the part the camera looks at
 """
 import math
 import re
@@ -89,9 +91,26 @@ def whole(value, low, high, what):
     return round(value)
 
 
+def look(can, value):
+    """Where a gimbal points: pan and tilt from -100 to 100, zoom in the camera's own range. Any of the three."""
+    if not isinstance(value, dict) or not value or not set(value) <= {"pan", "tilt", "zoom"}:
+        raise BadCommand("look where?")
+    for k, v in value.items():
+        low, high = can["ptz"]["zoom"] if k == "zoom" else (-100, 100)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not low <= v <= high:       # NaN fails this too
+            raise BadCommand("%s goes from %d to %d" % (k, low, high))
+    return {k: round(v, 2) for k, v in value.items()}
+
+
 def clean(can, action, value):
     """The one check every command passes, whatever sent it. Returns the tidied value."""
-    if action in ("power", "dim") and can.get(action):
+    if action == "look" and can.get("ptz"):
+        return look(can, value)
+    if action == "gimbal" and can.get("ptz"):
+        if value not in ("home", "set home"):
+            raise BadCommand("choose one of: home, set home")
+        return value
+    if action in ("power", "dim") and can.get(action) or action == "sleep" and can.get("ptz"):
         if not isinstance(value, bool):
             raise BadCommand("on or off?")
         return value

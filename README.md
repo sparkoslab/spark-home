@@ -18,16 +18,23 @@ Open <http://localhost:8335>. The home is made up: its lights remember, the room
 
 ## What it does
 
-- **Rooms:** a tab for each, with switches, dimmers, colors, warm to cool white, thermostats, remotes, cameras, a 3D printer and a Glass Orb
-- **A dashboard you arrange:** press Arrange, drag panes to move them, drag a corner to resize them. It is kept on your computer
+- **Lab Dash:** a dashboard you arrange. Press Arrange, drag panes to move them, drag a corner to resize them. It is kept on your computer
+- **Home:** every room on one page, a tile per device: switches, dimmers, colors, warm to cool white, thermostats, remotes, a 3D printer
+- **Cams:** every camera on one page. A green dot means the picture is live, REC means Frigate is set to record it. The demo's workshop camera turns: drag to look around, pinch to zoom, set its home position, put it to sleep
+- **Orbs:** your Glass Orb and its faces
+- **Rooms:** a button for each, with everything in it
 - **Every screen together:** a change on the phone shows on the wall screen at once
 - **Setup in the page:** it finds devices, you name them and pick a room
 
-| Colors | Arrange |
+| Home | Cams |
 |---|---|
-| ![A room](docs/room.jpg) | ![Arranging the dashboard](docs/arrange.jpg) |
+| ![Every room on one page](docs/home.jpg) | ![Six cameras](docs/cams.jpg) |
+| **A camera that turns** | **Orbs** |
+| ![Looking around with a camera](docs/gimbal.jpg) | ![The Glass Orb](docs/orbs.jpg) |
+| **Arranging Lab Dash** | **One room** |
+| ![Arranging the dashboard](docs/arrange.jpg) | ![A room](docs/room.jpg) |
 
-<img src="docs/phone.jpg" width="300" alt="Spark Home on a phone-sized screen">
+<img src="docs/phone.jpg" alt="Spark Home on a phone-sized screen: Lab Dash, Home, Cams and Orbs">
 
 ## Use your own devices
 
@@ -77,13 +84,15 @@ Everything you set up lands in `~/.spark-os/home.yaml`, a file you can read and 
 - A power strip switches as a whole.
 - Cameras are a still picture about once a second. No sound and no recordings. For alerts use [Spark Cams](https://github.com/sparkoslab/spark-security-cams).
 - The printer can be watched, not controlled.
+- Turning a camera works in the demo and with an [adapter you write](docs/ADAPTERS.md#a-camera-that-turns). No real gimbal is supported out of the box.
 
 ## How far it is tested
 
 | | State |
 |---|---|
-| Demo home, dashboard, Setup | Tested in a real browser engine (Chromium), desktop and phone size |
-| Frigate | Tested with a running Frigate and six cameras |
+| Demo home, all pages, Setup | Tested in a real browser engine (Chromium), desktop and phone size (390 x 844) |
+| Camera that turns | Demo only, with mouse, keys and a simulated two-finger pinch |
+| Frigate | Pictures tested with a running Frigate and six cameras. The REC badge only with a pretend Frigate |
 | Spark Printer | Tested with that app's own demo printer. Not with a live print |
 | Spark Orb V1 server | Tested with the real server and a program in place of the orb |
 | Tapo and Kasa | The real python-kasa package against a **pretend** older bulb and plug. **Not tried on a real bulb or plug**, nor with the newer sign-in |

@@ -50,6 +50,8 @@ class LocalHttp(Adapter):
             try:
                 if d["type"] == "camera":
                     self.picture(i, LOOK_CAMERA)
+                    if d.get("camera"):
+                        self.set(i, rec=self.records(i))
                 elif d["type"] == "printer":
                     self.set(i, online=True, error="", **self.printer(self.json(i, "/api/status")))
                 else:
@@ -90,6 +92,13 @@ class LocalHttp(Adapter):
         if "rgb" in j and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(j["rgb"])):
             j = {**j, "rgb": None}
         self.set(i, online=True, error="", **{k: j[k] for k, t in STATE.items() if isinstance(j.get(k), t) and (t is bool or not isinstance(j[k], bool))})
+
+    def records(self, i):
+        """Is Frigate set to record this camera? The page only says REC when it is."""
+        try:
+            return self.json(i, "/api/config")["cameras"][self.devices[i]["camera"]]["record"]["enabled"] is True
+        except (DeviceError, KeyError, TypeError):
+            return False
 
     def picture(self, i, fresh=FRESH):
         d = self.devices[i]

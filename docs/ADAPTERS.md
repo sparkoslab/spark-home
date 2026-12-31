@@ -78,4 +78,18 @@ class MyLamp(Adapter):
         return "" if device.get("url") else "needs url"
 ```
 
+### A camera that turns
+
+A camera's `can()` may add `"ptz": {"zoom": [1, 4]}`. The page then lets people drag and pinch in the large picture and shows Home, Set Home and Sleep. Your `command()` gets:
+
+| Action | Value |
+|---|---|
+| `look` | any of `pan` and `tilt` from -100 to 100, and `zoom` in your range. Many a second during a drag, so return quickly |
+| `gimbal` | `"home"` or `"set home"` |
+| `sleep` | true or false |
+
+Keep `pan`, `tilt`, `zoom` and `asleep` in the state. Set `rec` to true only while something really records: the page shows REC for it.
+
+---
+
 `set()` tells every open page. The kinds and what each can do are listed at the top of [base.py](../spark_home/adapters/base.py). Use `ask` and `ask_json` from `safe.py` for web requests: they refuse internet addresses.

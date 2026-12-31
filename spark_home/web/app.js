@@ -6,6 +6,7 @@ const ICON = {
   remote: 'M8 3h8v18H8ZM12 7h.01M11 12h2M11 15h2', orb: 'M12 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM7 21h10M8 9c1-2 2.5-3 4.5-3', printer: 'M4 4h16v16H4ZM4 8h16M10 8v3l2 2 2-2V8M8 17h8', camera: 'M3 7h11v10H3ZM14 11l7-3v8l-7-3',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1', x: 'M6 6l12 12M18 6 6 18', dim: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
   power: 'M12 3v8M7 6.5a7.5 7.5 0 1 0 10 0', mute: 'M4 9h4l5-4v14l-5-4H4ZM17 10l4 4M21 10l-4 4', 'vol +': 'M4 9h4l5-4v14l-5-4H4ZM19 9v6M16 12h6', 'vol -': 'M4 9h4l5-4v14l-5-4H4ZM16 12h6', input: 'M4 5h16v14H4ZM4 12h9M10 9l3 3-3 3', home: 'M4 11l8-7 8 7M6 10v10h12V10',
+  grid: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z', one: 'M4 5h16v14H4Z', more: 'M6 12h.01M12 12h.01M18 12h.01', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', plus: 'M12 6v12M6 12h12', minus: 'M6 12h12', flag: 'M6 21V4h11l-2.5 4L17 12H6',
   cooler: 'M12 3v18M4 7.5l16 9M20 7.5l-16 9', warmer: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5', fan: 'M12 12c-1-4 0-8 3-8s3 5-3 8c4-1 8 0 8 3s-5 3-8-3c1 4 0 8-3 8s-3-5 3-8c-4 1-8 0-8-3s5-3 8 3', dot: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z' };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n] || ICON.dot}"/></svg>`;
 const FACE = { blackhole: 'Black Hole', plasma: 'Plasma', sun: 'Living Sun', moon: 'Moon', zodiac: 'Night Sky', eye: 'The Eye', nebula: 'Nebula', earth: 'Earth', world: 'Globe', hub: 'Home Hub', sphere: 'Showreel' };
@@ -45,14 +46,15 @@ async function tell(id, what, value) {
 }
 function guess(d, what, v) {                                 // show it at once; the server's answer replaces this
   const s = d.state;
-  if (what === 'power') s.on = v; else if (what === 'press') s.last = v; else s[what] = v;
+  if (what === 'power') s.on = v; else if (what === 'press') s.last = v; else if (what === 'sleep') s.asleep = v; else if (what === 'look') Object.assign(s, v); else if (what === 'gimbal') { if (v === 'home' && s.home) [s.pan, s.tilt, s.zoom] = s.home; } else s[what] = v;
   if (['brightness', 'kelvin', 'color'].includes(what)) s.on = true;
   if (what === 'color') { s.rgb = v; s.kelvin = null; } if (what === 'kelvin') s.rgb = null;
 }
+const lost = is => { $('#lost').hidden = !is; document.body.classList.toggle('lost', is); };
 function listen() {
   const es = new EventSource('api/events');
-  es.onmessage = e => { const n = JSON.parse(e.data); $('#lost').hidden = true; if (!Object.keys(line).length) H = n; else H = { ...n, devices: n.devices.map(d => Object.keys(line).some(k => k.startsWith(d.id)) ? dev(d.id) || d : d) }; draw(); };
-  es.onerror = () => { $('#lost').hidden = false; if (es.readyState === 2) setTimeout(listen, 3000); };
+  es.onmessage = e => { const n = JSON.parse(e.data); lost(false); if (!Object.keys(line).length) H = n; else H = { ...n, devices: n.devices.map(d => Object.keys(line).some(k => k.startsWith(d.id)) ? dev(d.id) || d : d) }; draw(); };
+  es.onerror = () => { lost(true); if (es.readyState === 2) setTimeout(listen, 3000); };
 }
 const dev = id => H && H.devices.find(d => d.id === id);
 
@@ -95,14 +97,20 @@ function says(d) {
     case 'remote': return s.last ? `Sent ${s.last}` : 'One-way remote';
     case 'orb': return s.dim ? 'Dimmed' : s.face ? FACE[s.face] || title(s.face) : 'Choose a face';
     case 'printer': return s.percent != null ? `${s.percent}% · ${span(s.minutes || 0)} left` : s.stage || 'Ready';
-    default: return 'Live';
+    default: return s.asleep ? 'Asleep' : 'Live';
   }
 }
 const toggle = d => `<button class="toggle" role="switch" aria-checked="${!!d.state.on}" aria-label="${esc(d.name)}" data-do="power" data-id="${d.id}"></button>`;
-const head = (d, right = '') => `<div class="head"><span class="bub">${icon(d.kind)}</span><div class="grow"><h3 class="ell">${esc(d.name)}</h3><p class="${d.state.online ? 'ell' : 'why'}">${esc(says(d))}</p></div>${right}</div>`;
+const bub = d => d.kind === 'orb' ? `<span class="mini">${face(d.state.face)}</span>` : `<span class="bub">${icon(d.kind)}</span>`;
+const head = (d, right = '') => `<div class="head">${bub(d)}<div class="grow"><h3 class="ell">${esc(d.name)}</h3><p class="${d.state.online ? 'ell' : 'why'}">${esc(says(d))}</p></div>${right}</div>`;
 const range = (d, what, v, lo, hi, cls, label, shown) => `<label class="sl"><span>${label}<b class="num">${shown}</b></span><input type="range" class="${cls}" min="${lo}" max="${hi}" value="${v}" style="--p:${(v - lo) / (hi - lo)}" data-s="${d.id}-${what}" data-slide="${what}" data-id="${d.id}" aria-label="${esc(d.name)} ${label.toLowerCase()}"></label>`;
 const face = f => SPRITE.includes(f) ? `<i class="face pic" style="--x:${SPRITE.indexOf(f) % 5 * 25}%;--y:${SPRITE.indexOf(f) > 4 ? 100 : 0}%"></i>` : '<i class="face"></i>';
-const cam = d => `<button class="cam" data-big="${d.id}" data-k="cam-${d.id}" aria-label="${esc(d.name)}, larger"><img data-cam="${d.id}" alt="${esc(d.name)}">${d.kind === 'camera' && !d.state.online && d.state.error ? `<em>${esc(title(d.state.error))}</em>` : ''}<span>${esc(d.name)}</span></button>`;
+// a camera whose picture is the whole scene: the page shows the part it looks at. pan and tilt count from the middle, 100 is the edge
+const scale = d => (d.can.ptz.window || 1) * (d.state.zoom || 1);
+const aim = d => d.can.ptz?.window ? ` style="transform:translate(${(-d.state.pan * scale(d) / 2).toFixed(2)}%,${(-d.state.tilt * scale(d) / 2).toFixed(2)}%) scale(${scale(d).toFixed(3)})"` : '';
+const view = d => { const s = d.state, bad = d.kind === 'camera' && !s.online && s.error, live = s.online && !s.asleep;
+  return `<img data-cam="${d.id}" alt="${esc(d.name)}"${s.asleep ? ' hidden' : ''}${aim(d)}>${bad || s.asleep ? `<em class="${s.asleep ? 'zz' : ''}">${s.asleep ? icon('dim') + 'Asleep' : esc(title(s.error))}</em>` : ''}<span class="cap"><i class="dot ${live ? 'live' : ''}"></i><b class="ell">${esc(d.name)}</b></span>${live && s.rec ? '<span class="rec"><i></i>REC</span>' : ''}`; };
+const cam = d => `<button class="cam" data-big="${d.id}" data-k="cam-${d.id}" aria-label="${esc(d.name)}, larger">${view(d)}</button>`;
 
 const CARD = {
   light(d) {
@@ -123,7 +131,7 @@ const CARD = {
   },
   remote: d => head(d) + `<div class="keys">${d.can.buttons.map(b => `<button data-do="press" data-v="${esc(b)}" data-id="${d.id}">${icon(b.toLowerCase())}${esc(b)}</button>`).join('')}</div>`,
   orb: d => head(d, `<button class="round ${d.state.dim ? 'primary' : ''}" data-do="dim" data-id="${d.id}" aria-pressed="${!!d.state.dim}" aria-label="Dim ${esc(d.name)}">${icon('dim')}</button>`) + `<div class="ball ${d.state.dim ? 'dim' : ''}">${face(d.state.face)}</div>
-    <div class="faces">${d.can.faces.map(f => `<button data-do="face" data-v="${esc(f)}" data-id="${d.id}" aria-pressed="${d.state.face === f}">${face(f)}${esc(FACE[f] || title(f))}</button>`).join('')}</div>`,
+    <div class="faces" data-k="faces">${d.can.faces.map(f => `<button data-do="face" data-v="${esc(f)}" data-id="${d.id}" aria-pressed="${d.state.face === f}">${face(f)}${esc(FACE[f] || title(f))}</button>`).join('')}</div>`,
   printer(d) {
     const s = d.state;
     return head(d) + cam(d) + (s.percent == null ? '' : `<div class="more" style="display:grid;gap:9px"><div class="pct"><b class="num">${esc(s.percent)}%</b><span class="ell">${esc(s.job)}</span></div><div class="track"><i style="width:${+s.percent || 0}%"></i></div></div>`) +
@@ -134,7 +142,7 @@ const CARD = {
 const body = d => (CARD[d.kind] || head)(d);
 const cls = d => `${d.kind} ${d.state.on ? 'on' : ''} ${d.state.online ? '' : 'off-line'}`;
 const look = d => d.kind === 'light' ? `--c:${glow(d.state)};` : '';
-const row = d => `<div class="line ${d.state.on ? 'on' : ''} ${d.state.online ? '' : 'off-line'}" style="${look(d)}"><span class="bub">${icon(d.kind)}</span><div class="grow"><b class="ell">${esc(d.name)}</b><small class="ell">${esc(says(d))}</small></div>${d.can.power ? toggle(d) : ''}</div>`;
+const row = d => `<div class="line ${d.state.on ? 'on' : ''} ${d.state.online ? '' : 'off-line'}" style="${look(d)}">${bub(d)}<div class="grow"><b class="ell">${esc(d.name)}</b><small class="ell">${esc(says(d))}</small></div>${d.can.power ? toggle(d) : ''}</div>`;
 
 const switches = () => H.devices.filter(d => d.can.power);
 const PANE = {
@@ -149,26 +157,61 @@ const now = () => panes || H.panes;
 function dashboard() {
   const list = now().map(p => {
     const [name, html] = PANE[p.type](p);
-    return `<section class="pane glass" data-k="${p.id}" data-pane="${p.id}" data-name="${esc(name)}" style="--w:${p.w};--h:${p.h}" ${arranging ? `tabindex="0" aria-label="${esc(name)}, ${p.w} wide, ${p.h} high"` : ''}>${html}${arranging ? `<button class="tool x round" data-drop="${p.id}" aria-label="Take ${esc(name)} off">${icon('x')}</button><button class="tool size" data-size="${p.id}" aria-label="Resize ${esc(name)}" tabindex="-1"></button>` : ''}</section>`;
+    return `<section class="pane glass" data-k="${p.id}" data-pane="${p.id}" data-name="${esc(name)}" style="--w:${p.w};--h:${p.h}" ${arranging ? `tabindex="0" aria-label="${esc(name)}, ${p.w} wide, ${p.h} high"` : ''}>${html}${arranging ? `<button class="tool x round" data-drop="${p.id}" aria-label="Take ${esc(name)} off">${icon('x')}</button><button class="tool size" data-size="${p.id}" aria-label="Resize ${esc(name)}" tabindex="-1"></button><span class="dims num">${p.w} × ${p.h}</span>` : ''}</section>`;
   }).join('');
-  return (arranging ? `<div class="bar glass" data-k="bar"><p class="grow dim">Drag a pane to move it, drag its corner to resize it. Keys: arrows move, Shift + arrows resize, Delete takes it off.</p><button data-more>Add a pane</button><button data-start>Start over</button><button class="primary" data-done>Done</button></div>` : '') +
+  return (arranging ? `<div class="bar glass" data-k="bar"><p class="grow dim">Drag a pane to move it, drag its corner to resize it.<span class="hot"> Keys: arrows move, Shift + arrows resize, Delete takes it off.</span></p><button data-more>Add a pane</button><button data-start>Start over</button><button class="primary" data-done>Done</button></div>` : '') +
     (list ? `<div class="wall ${arranging ? 'arranging' : ''}" data-k="wall">${list}</div>` : '<section class="glass bar" data-k="none"><p class="grow">Nothing on the dashboard. Press Arrange to add a pane.</p></section>');
 }
+// ---- Home: every room on one page, a small tile per device ----
+const more = d => `<button class="open" data-open="${d.id}" aria-label="${esc(d.name)}, more">`;
+const TILE = {
+  climate: d => { const s = d.state, [lo, hi] = d.can.target || [50, 90], t = s.target ?? lo; return `<div class="big"><b class="num">${s.mode === 'off' ? 'Off' : t + '°'}</b><span class="step"><button class="round" data-step="-1" data-id="${d.id}" aria-label="Cooler" ${t <= lo ? 'disabled' : ''}>${icon('minus')}</button><button class="round" data-step="1" data-id="${d.id}" aria-label="Warmer" ${t >= hi ? 'disabled' : ''}>${icon('plus')}</button></span></div>`; },
+  remote: d => `<div class="quick">${d.can.buttons.slice(0, 5).map(b => `<button class="round" data-do="press" data-v="${esc(b)}" data-id="${d.id}" aria-label="${esc(d.name)} ${esc(b)}">${ICON[b.toLowerCase()] ? icon(b.toLowerCase()) : esc(b.slice(0, 2))}</button>`).join('')}</div>`,
+  printer: d => d.state.percent == null ? '' : `<div class="track"><i style="width:${+d.state.percent || 0}%"></i></div>`,
+  light: d => d.can.brightness ? `<input type="range" min="${d.can.brightness[0]}" max="${d.can.brightness[1]}" value="${d.state.brightness || 1}" style="--p:${((d.state.brightness || 1) - d.can.brightness[0]) / (d.can.brightness[1] - d.can.brightness[0])}" data-s="${d.id}-brightness" data-slide="brightness" data-id="${d.id}" aria-label="${esc(d.name)} brightness">` : '',
+};
+const tile = d => `<article class="ht glass ${cls(d)}" data-k="h-${d.id}" style="${look(d)}"><div class="t">${bub(d)}${d.can.power ? toggle(d) : ''}</div>${more(d)}<b class="ell">${esc(d.name)}</b><small class="${d.state.online ? 'ell' : 'why'}">${esc(says(d))}</small></button>${(TILE[d.kind] || (() => ''))(d)}</article>`;
+function homePage() {
+  const all = switches(), n = all.filter(d => d.state.on).length;
+  return `<div class="page" data-k="home"><div class="bar glass" data-k="sumbar"><h2 class="grow">${n ? `${n} of ${all.length} on` : all.length ? 'Everything is off' : 'Home'}</h2>${all.length ? `<button data-off ${n ? '' : 'disabled'}>All off</button>` : ''}</div><div class="rooms">
+    ${H.rooms.map(r => [r, H.devices.filter(d => d.room === r && d.kind !== 'camera')]).filter(x => x[1].length).map(([r, l]) => `<section data-k="hr-${esc(r)}"><h2 class="h">${esc(r)}</h2><div class="tiles">${l.map(tile).join('')}</div></section>`).join('')}</div></div>`;
+}
+
+// ---- Cams and Orbs ----
+let wide = store.get('spark-home-cams') === 'one';
+const cameras = () => H.devices.filter(d => d.kind === 'camera'), orbs = () => H.devices.filter(d => d.kind === 'orb');
+function camsPage() {
+  const l = cameras(), up = l.filter(d => d.state.online && !d.state.asleep).length;
+  return `<div class="page" data-k="cams"><div class="bar glass"><h2 class="grow">${up === l.length ? 'All' : up + ' of ' + l.length} live</h2><div class="seg" role="group" aria-label="Size"><button data-wide="" aria-pressed="${!wide}" aria-label="Small pictures">${icon('grid')}</button><button data-wide="1" aria-pressed="${wide}" aria-label="Large pictures">${icon('one')}</button></div></div>
+    <div class="camgrid ${wide ? 'one' : ''}">${l.map(cam).join('')}</div></div>`;
+}
+const orbView = d => { const f = d.can.faces, at = Math.max(0, f.indexOf(d.state.face)), to = n => f[(at + n + f.length) % f.length], s = d.state;
+  return `<section class="orbview" data-k="o-${d.id}"><h2>${esc(d.name)}</h2><p class="${s.online ? 'dim' : 'why'}">${esc(d.room)}${s.online ? '' : ' · ' + esc(says(d))}</p>
+    <div class="orbrow"><button class="bare" data-do="face" data-v="${esc(to(-1))}" data-id="${d.id}" aria-label="Previous face">${icon('left')}</button>
+      <div class="glassorb ${s.dim ? 'dim' : ''}" data-face="${esc(s.face || '')}">${face(s.face)}${s.face === 'hub' && !s.dim ? '' : `<span>${esc(s.dim ? 'Dimmed' : s.face ? FACE[s.face] || title(s.face) : 'Choose a face')}</span>`}</div>
+      <button class="bare" data-do="face" data-v="${esc(to(1))}" data-id="${d.id}" aria-label="Next face">${icon('right')}</button></div>
+    <button class="${s.dim ? 'primary' : ''}" data-do="dim" data-id="${d.id}" aria-pressed="${!!s.dim}">${icon('dim')}${s.dim ? 'Wake' : 'Dim'}</button>
+    <div class="faces wrap">${f.map(x => `<button data-do="face" data-v="${esc(x)}" data-id="${d.id}" aria-pressed="${s.face === x}">${face(x)}${esc(FACE[x] || title(x))}</button>`).join('')}</div></section>`; };
+const VIEWS = [['', 'Lab Dash', 'grid', () => true, dashboard], ['*home', 'Home', 'home', () => H.devices.some(d => d.kind !== 'camera'), homePage], ['*cams', 'Cams', 'camera', () => cameras().length, camsPage],
+  ['*orbs', 'Orbs', 'orb', () => orbs().length, () => `<div class="orbs" data-k="orbs">${orbs().map(orbView).join('')}</div>`]];
 const room = r => `<div class="room" data-k="room-${esc(r)}">${H.devices.filter(d => d.room === r).map(d => `<article class="glass ${cls(d)}" data-k="${d.id}" style="${look(d)}">${body(d)}</article>`).join('')}</div>`;
 
 function draw() {
   if (!H) return;
   const on = switches().filter(d => d.state.on).length, down = H.devices.filter(d => !d.state.online && d.state.error).length;
   if (!H.devices.length && tab !== '*setup' && !arranging) { tab = '*setup'; openSetup(); }
-  if (tab && tab !== '*setup' && !H.rooms.includes(tab)) tab = '';
+  if (tab && tab !== '*setup' && !H.rooms.includes(tab) && !VIEWS.some(v => v[0] === tab && v[3]())) tab = '';
   $('#home').textContent = H.home; document.title = H.home; $('#demo').hidden = !H.demo;
   $('#sum').textContent = !H.devices.length ? 'No devices yet' : `${on ? on + ' on' : 'Everything is off'}${down ? ` · ${down} not answering` : ''}`;
-  $('#tabs').hidden = !H.devices.length;
-  put($('#tabs'), ['', ...H.rooms].map(r => `<button role="tab" data-tab="${esc(r)}" aria-selected="${tab === r}">${esc(r || 'Dashboard')}</button>`).join(''));
+  $('#tabs').hidden = $('#roomtabs').hidden = !H.devices.length;
+  put($('#tabs'), VIEWS.filter(v => v[3]()).map(([t, name, ic]) => `<button role="tab" data-tab="${t}" aria-selected="${tab === t}">${icon(ic)}${name}</button>`).join(''));
+  put($('#roomtabs'), H.rooms.map(r => `<button data-tab="${esc(r)}" aria-pressed="${tab === r}">${esc(r)}</button>`).join(''));
   $('#arrange').hidden = tab !== '' || arranging; $('#setup').innerHTML ||= icon('gear'); $('#setup').classList.toggle('primary', tab === '*setup');
   put($('#rooms'), H.rooms.map(r => `<option value="${esc(r)}"></option>`).join(''));
   if (drag) return;                                          // the pane under the finger stays where it is
-  put($('#main'), tab === '' ? dashboard() : tab === '*setup' ? setupPage() : room(tab));
+  const page = VIEWS.find(v => v[0] === tab);
+  put($('#main'), page ? page[4]() : tab === '*setup' ? setupPage() : room(tab));
+  sheet();
   pictures();
 }
 function go(t) { tab = t; arranging = false; panes = null; if (t !== '*setup') store.set('spark-home-tab', t); $('#main').replaceChildren(); draw(); scrollTo(0, 0); }
@@ -178,6 +221,7 @@ const shots = {};
 async function pictures() {
   for (const id of new Set([...document.querySelectorAll('img[data-cam]')].map(x => x.dataset.cam))) {
     const all = [...document.querySelectorAll(`img[data-cam="${CSS.escape(id)}"]`)], shot = shots[id] ||= { at: 0 };
+    if (dev(id)?.state.asleep) { shot.url = null; all.forEach(x => x.removeAttribute('src')); continue; }
     if (shot.url) all.forEach(x => { if (x.getAttribute('src') !== shot.url) x.src = shot.url; });
     if (shot.busy || document.hidden || Date.now() - shot.at < 950 || !all.some(x => { const b = x.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; })) continue;
     shot.busy = true;
@@ -227,6 +271,44 @@ async function save(path, body, done) {
 // ---- a small window ----
 const box = $('#box');
 function show(html, big) { box.className = 'glass float ' + (big ? 'big' : ''); box.innerHTML = html; box.showModal(); pictures(); }
+// a device in the small window stays live: draw() fills it again with every news
+const sheet = () => { const el = box.open && $('[data-live]', box), d = el && dev(el.dataset.live); if (d) put(el, el.dataset.type === 'cam' ? viewer(d) : body(d)); };
+const openSheet = (d, type) => show(`<div class="row" style="margin-bottom:12px"><h2 class="grow">${esc(type ? d.name : d.room)}</h2>${closer}</div><div class="sheet ${type ? '' : cls(d)}" data-live="${d.id}" data-type="${type || ''}" style="${look(d)}">${type ? viewer(d) : body(d)}</div>`, type);
+function viewer(d) {
+  const p = d.can.ptz, s = d.state, off = s.asleep ? 'disabled' : '';
+  return `<div class="cam ${p ? 'ptz' : ''}" ${p ? `data-stage="${d.id}" tabindex="0" role="group" aria-label="${esc(d.name)}. Drag to look around, pinch to zoom. Keys: arrows, plus, minus, Home"` : ''}>${view(d)}</div>` + (!p ? '' : `<div class="gimbal"><button data-do="gimbal" data-v="home" data-id="${d.id}" ${off}>${icon('home')}Home</button><button data-do="gimbal" data-v="set home" data-id="${d.id}" ${off}>${icon('flag')}Set Home</button>
+    <span class="zoom"><button class="round" data-zoom="-1" data-id="${d.id}" aria-label="Zoom out" ${off || (s.zoom <= p.zoom[0] ? 'disabled' : '')}>${icon('minus')}</button><b class="num">${(+s.zoom || 1).toFixed(1)}×</b><button class="round" data-zoom="1" data-id="${d.id}" aria-label="Zoom in" ${off || (s.zoom >= p.zoom[1] ? 'disabled' : '')}>${icon('plus')}</button></span>
+    <button class="${s.asleep ? 'primary' : ''}" data-sleep="${d.id}" aria-pressed="${!!s.asleep}">${icon('dim')}${s.asleep ? 'Wake' : 'Sleep'}</button></div><p class="dim hint">${s.asleep ? 'Asleep: no picture is taken.' : 'Drag to look around. Pinch or scroll to zoom.'}</p>`);
+}
+function turn(d, pan, tilt, zoom) {
+  if (d.state.asleep) return;
+  const [lo, hi] = d.can.ptz.zoom, keep = (v, m) => Math.round(Math.max(-m, Math.min(m, v)) * 100) / 100;
+  zoom = Math.round(Math.max(lo, Math.min(hi, zoom)) * 100) / 100;
+  const reach = d.can.ptz.window ? 100 * (1 - 1 / d.can.ptz.window / zoom) : 100;
+  tell(d.id, 'look', { pan: keep(pan, reach), tilt: keep(tilt, reach), zoom });
+}
+// one finger or the mouse turns the camera, two fingers zoom
+const touch = new Map();
+let grip = null;
+function hold() { const p = [...touch.values()], d = grip && dev(grip.id); if (!d) return; const [a, b] = p; grip = { ...grip, x: b ? (a.x + b.x) / 2 : a?.x, y: b ? (a.y + b.y) / 2 : a?.y, far: b && Math.hypot(a.x - b.x, a.y - b.y), pan: d.state.pan, tilt: d.state.tilt, zoom: d.state.zoom }; }
+box.addEventListener('pointerdown', e => { const el = e.target.closest('[data-stage]'); if (!el || e.button) return; e.preventDefault(); el.focus({ preventScroll: true }); el.setPointerCapture(e.pointerId); touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); grip = { id: el.dataset.stage, el }; el.classList.add('held'); hold(); });
+box.addEventListener('pointermove', e => {
+  if (!touch.has(e.pointerId) || !grip) return;
+  touch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const d = dev(grip.id), [a, b] = [...touch.values()], r = grip.el.getBoundingClientRect(), x = b ? (a.x + b.x) / 2 : a.x, y = b ? (a.y + b.y) / 2 : a.y;
+  const zoom = b && grip.far ? grip.zoom * Math.hypot(a.x - b.x, a.y - b.y) / grip.far : grip.zoom, s = (d.can.ptz.window || 1) * Math.min(d.can.ptz.zoom[1], Math.max(d.can.ptz.zoom[0], zoom));
+  turn(d, grip.pan - (x - grip.x) / r.width / s * 200, grip.tilt - (y - grip.y) / r.height / s * 200, zoom);
+});
+const letGo = e => { if (!touch.delete(e.pointerId)) return; if (touch.size) return hold(); grip?.el.classList.remove('held'); grip = null; };
+box.addEventListener('pointerup', letGo); box.addEventListener('pointercancel', letGo);
+box.addEventListener('close', () => { touch.clear(); grip = null; });
+box.addEventListener('wheel', e => { const el = e.target.closest('[data-stage]'), d = el && dev(el.dataset.stage); if (!d) return; e.preventDefault(); turn(d, d.state.pan, d.state.tilt, d.state.zoom * Math.exp(-e.deltaY / 400)); }, { passive: false });
+box.addEventListener('keydown', e => {
+  const d = e.target.matches('[data-stage]') && dev(e.target.dataset.stage); if (!d) return;
+  const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], z = { '+': 1.25, '=': 1.25, '-': .8 }[e.key], s = d.state;
+  if (go) turn(d, s.pan + go[0] * 8, s.tilt + go[1] * 8, s.zoom); else if (z) turn(d, s.pan, s.tilt, s.zoom * z); else if (e.key === 'Home' && !s.asleep) tell(d.id, 'gimbal', 'home'); else return;
+  e.preventDefault();
+});
 box.addEventListener('click', e => { if (e.target === box) box.close(); });
 const closer = `<button class="round" data-close aria-label="Close">${icon('x')}</button>`;
 function morePanes() {
@@ -253,7 +335,7 @@ document.addEventListener('pointermove', e => {
   if (drag.size) {
     const top = n => Math.max(1, n);
     p.w = Math.min(drag.n, top(drag.w + Math.round((e.clientX - drag.x) / drag.cw))); p.h = Math.min(6, top(drag.h + Math.round((e.clientY - drag.y) / drag.ch)));
-    el.style.setProperty('--w', p.w); el.style.setProperty('--h', p.h);
+    el.style.setProperty('--w', p.w); el.style.setProperty('--h', p.h); $('.dims', el).textContent = `${p.w} × ${p.h}`;
     return;
   }
   if (!drag.ghost) {
@@ -295,7 +377,11 @@ document.addEventListener('click', async e => {
   if (x.step) return tell(x.id, 'target', (d.state.target ?? d.can.target[0]) + +x.step);
   if ('white' in x) { white[x.id] = !!x.white; return draw(); }
   if ('off' in x) return switches().filter(d => d.state.on).forEach(d => tell(d.id, 'power', false));
-  if (x.big && !arranging) return show(`<div class="row" style="margin-bottom:12px"><h2 class="grow">${esc(dev(x.big).name)}</h2>${closer}</div><div class="cam"><img data-cam="${x.big}" alt=""></div>`, true);
+  if (x.big && !arranging) return openSheet(dev(x.big), 'cam');
+  if (x.open) return dev(x.open).kind === 'orb' ? go('*orbs') : openSheet(dev(x.open));
+  if (x.sleep) return tell(x.sleep, 'sleep', !dev(x.sleep).state.asleep);
+  if (x.zoom) return turn(d, d.state.pan, d.state.tilt, d.state.zoom * (x.zoom > 0 ? 1.5 : 1 / 1.5));
+  if ('wide' in x) { wide = !!x.wide; store.set('spark-home-cams', wide ? 'one' : ''); return draw(); }
   if ('close' in x) return box.close();
   if ('done' in x) { arranging = false; panes = null; return draw(); }
   if ('more' in x) return morePanes();
