@@ -1,0 +1,109 @@
+"""What an adapter is: the piece that knows how to talk to one make of device.
+
+The rest of the app only sees these methods. State is a small dict per device, and "can" says which controls the page should draw:
+
+    light     power, brightness [low, high], kelvin [low, high], color
+    plug      power                                   state may add watts
+    climate   target [low, high] in F, modes [...]    state adds temp
+    remote    buttons ["Power", ...]                  one way: nothing comes back
+    orb       faces [...], dim
+    printer   picture                                 state: job, percent, minutes, layer, layers, nozzle, bed, stage
+    camera    picture
+"""
+import math
+import re
+import threading
+
+from ..safe import DeviceError
+
+KINDS = ("light", "plug", "climate", "remote", "orb", "printer", "camera")
+
+
+class BadCommand(ValueError):
+    """A command this device doesn't have, or a value outside its range."""
+
+
+class Adapter:
+    NAME = ""                                                # the word used in home.yaml
+    LABEL = ""                                               # what a person calls it
+
+    def __init__(self, devices, options, changed):
+        """devices: this adapter's entries from home.yaml. options: the whole file. changed(): call it whenever a state is new."""
+        self.devices = {d["id"]: d for d in devices}
+        self.options, self.changed = options, changed
+        self.states = {i: {"online": False, "error": ""} for i in self.devices}
+        self.lock, self.stopped = threading.RLock(), threading.Event()
+
+    # ---- fill these in ----
+    def start(self):
+        """Begin watching the devices, in the background."""
+
+    def stop(self):
+        self.stopped.set()
+
+    def kind(self, id):
+        return self.devices[id].get("kind", "plug")
+
+    def can(self, id):
+        return {}
+
+    def command(self, id, action, value):
+        """Do it, and only return once the device took it. Raise DeviceError if it didn't."""
+        raise BadCommand("this can't be controlled")
+
+    def picture(self, id):
+        raise DeviceError("no picture")
+
+    @classmethod
+    def wrong(cls, device):
+        """What is wrong with this home.yaml entry, or "". Runs without touching the device."""
+        return ""
+
+    @classmethod
+    def missing(cls):
+        """What has to be installed first, as a command to type, or ""."""
+        return ""
+
+    @classmethod
+    def find(cls, options, address=""):
+        """Devices that are out there, as home.yaml entries. An entry with a "note" can't be used yet and the note says why."""
+        return []
+
+    # ---- ready to use ----
+    def state(self, id):
+        with self.lock:
+            return dict(self.states[id])
+
+    def set(self, id, **new):
+        with self.lock:
+            old = self.states[id]
+            if all(k in old and old[k] == v for k, v in new.items()):
+                return
+            old.update(new)
+        self.changed()
+
+
+def whole(value, low, high, what):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
+        raise BadCommand("%s goes from %d to %d" % (what, low, high))
+    return round(value)
+
+
+def clean(can, action, value):
+    """The one check every command passes, whatever sent it. Returns the tidied value."""
+    if action in ("power", "dim") and can.get(action):
+        if not isinstance(value, bool):
+            raise BadCommand("on or off?")
+        return value
+    if action in ("brightness", "kelvin", "target") and can.get(action):
+        return whole(value, *can[action], {"brightness": "brightness", "kelvin": "color temperature", "target": "the temperature"}[action])
+    if action == "color" and can.get("color"):
+        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise BadCommand("a color looks like #ff8800")
+        return value.lower()
+    for one, many in (("mode", "modes"), ("face", "faces"), ("press", "buttons")):
+        if action == one and can.get(many):
+            if value not in can[many]:
+                raise BadCommand("choose one of: " + ", ".join(can[many]))
+            return value
+    raise BadCommand("this device can't do that")

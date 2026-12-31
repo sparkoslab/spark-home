@@ -1,0 +1,56 @@
+# An example of ~/.spark-os/home.yaml. The Setup page writes this file for you; this shows what is in it.
+# Every address here is made up. Use your own.
+home: "My Home"
+
+# Only newer Tapo and Kasa devices need this. It is the sign-in from the maker's phone app, and it stays in this file.
+#kasa:
+#  username: "you@example.com"
+#  password: "your password"
+
+devices:
+  - name: "Floor Lamp"
+    room: "Living Room"
+    adapter: lan_kasa
+    host: "192.168.1.50"
+
+  - name: "Front Door"                 # a Frigate camera
+    room: "Front Porch"
+    adapter: local_http
+    type: camera
+    url: "http://192.168.1.50:5000"
+    camera: front_door
+
+  - name: "Garage"                     # any camera with a still-picture address
+    room: "Garage"
+    adapter: local_http
+    type: camera
+    url: "http://192.168.1.50/snapshot.jpg"
+
+  - name: "3D Printer"                 # the Spark Printer app
+    room: "Workshop"
+    adapter: local_http
+    type: printer
+    url: "http://192.168.1.50:8331"
+    key: "abc123"                      # the part after ?k= in the address it printed
+
+  - name: "Glass Orb"                  # the example server of Spark Orb V1
+    room: "Desk"
+    adapter: local_http
+    type: orb
+    url: "http://192.168.1.50:9341"
+    key: "abc123"                      # push_key from hub.json
+
+  - name: "TV"                         # an infrared blaster, or anything else that acts when an address is opened
+    room: "Living Room"
+    adapter: local_http
+    type: buttons
+    buttons:
+      Power: "http://192.168.1.50:8080/ir/tv/power"
+      Mute: "http://192.168.1.50:8080/ir/tv/mute"
+
+  - name: "Thermostat"                 # your own small bridge program, see docs/ADAPTERS.md
+    room: "Living Room"
+    adapter: local_http
+    type: bridge
+    kind: climate
+    url: "http://192.168.1.50:8090/thermostat"

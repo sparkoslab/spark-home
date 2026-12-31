@@ -1,0 +1,107 @@
+# Spark Home
+
+Every light, plug, thermostat, camera and printer on one page, from your own computer. No account and no cloud.
+
+![Spark Home, the demo home](docs/dashboard.jpg)
+
+## Try it in ten seconds
+
+You need Python 3.9 or newer. Nothing else, and no devices.
+
+```bash
+git clone https://github.com/sparkoslab/spark-home
+cd spark-home
+python3 -m spark_home --demo
+```
+
+Open <http://localhost:8335>. The home is made up: its lights remember, the room warms up, the print moves along. If that port is taken, add `--port 18335`.
+
+## What it does
+
+- **Rooms:** a tab for each, with switches, dimmers, colors, warm to cool white, thermostats, remotes, cameras, a 3D printer and a Glass Orb
+- **A dashboard you arrange:** press Arrange, drag panes to move them, drag a corner to resize them. It is kept on your computer
+- **Every screen together:** a change on the phone shows on the wall screen at once
+- **Setup in the page:** it finds devices, you name them and pick a room
+
+| Colors | Arrange |
+|---|---|
+| ![A room](docs/room.jpg) | ![Arranging the dashboard](docs/arrange.jpg) |
+
+<img src="docs/phone.jpg" width="300" alt="Spark Home on a phone-sized screen">
+
+## Use your own devices
+
+Start it without `--demo` and the page takes you to Setup:
+
+```bash
+python3 -m spark_home
+```
+
+| Device | How |
+|---|---|
+| Tapo and Kasa bulbs, plugs, switches | One free package, below. Then **Search my network** |
+| [Frigate](https://frigate.video) cameras | Type the address of Frigate, like `192.168.1.50:5000`. It has to be the port without a password |
+| Any camera with a still-picture address | Type the address |
+| Bambu Lab printer | Through [Spark Printer](https://github.com/sparkoslab/spark-printer): progress and picture |
+| Glass Orb | Through the server of [Spark Orb V1](https://github.com/sparkoslab/spark-orb-v1): face and dim |
+| TV, AC and anything infrared | A remote whose buttons open addresses on your network. You need an infrared blaster that has such addresses |
+| Thermostat, or something else | A small program of your own, a [bridge](docs/ADAPTERS.md). There is no ready-made thermostat support |
+
+For Tapo and Kasa, install [python-kasa](https://github.com/python-kasa/python-kasa) in its own corner and start Spark Home from there:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install python-kasa
+.venv/bin/python -m spark_home
+```
+
+On Windows it is `.venv\Scripts\python`. Newer devices also ask for the sign-in from the maker's phone app, even though everything stays local. Setup has a place for it. `--find` lists what answers on your network and stops.
+
+Everything you set up lands in `~/.spark-os/home.yaml`, a file you can read and edit: [home.example.yaml](home.example.yaml).
+
+**On your phone or a wall screen:** start it with `--lan`. It prints an address with a key in it; open that once on each device. Never open it to the internet.
+
+## Privacy and safety
+
+- The page and the server talk to your devices and to nothing else. No fonts, scripts or statistics from elsewhere.
+- Every request to a device is checked first, and internet addresses are refused. If you really need one, add `allow_internet: true` to `home.yaml` by hand. Tapo and Kasa devices are never reached over the internet.
+- Your passwords and keys are in `home.yaml` in plain text, readable only by your user (on Windows: whoever can open your folder). The page never gets to see them.
+- With `--lan` the key crosses your home network unencrypted. Use it on a network you trust.
+- A Tapo or Kasa device that refuses the sign-in is not tried again until you change something, so it doesn't lock itself.
+
+## What it can't do
+
+- No schedules, scenes, automations or voice.
+- Infrared goes one way. The page shows what it sent, not what the TV did.
+- Remotes and orbs always look reachable until you press something.
+- A power strip switches as a whole.
+- Cameras are a still picture about once a second. No sound and no recordings. For alerts use [Spark Cams](https://github.com/sparkoslab/spark-security-cams).
+- The printer can be watched, not controlled.
+
+## How far it is tested
+
+| | State |
+|---|---|
+| Demo home, dashboard, Setup | Tested in a real browser engine (Chromium), desktop and phone size |
+| Frigate | Tested with a running Frigate and six cameras |
+| Spark Printer | Tested with that app's own demo printer. Not with a live print |
+| Spark Orb V1 server | Tested with the real server and a program in place of the orb |
+| Tapo and Kasa | The real python-kasa package against a **pretend** older bulb and plug. **Not tried on a real bulb or plug**, nor with the newer sign-in |
+| Remotes and bridges | Pretend devices only |
+| A real phone, Safari, Windows, Linux | Not tried yet |
+
+If yours does something odd, open an issue, and leave your keys and addresses out of it.
+
+```bash
+python3 -m unittest
+```
+
+The browser tests need `playwright` with its Chromium, and the Kasa ones need `python-kasa`. Without them they are skipped.
+
+## Add a kind of device
+
+One file in `spark_home/adapters/`, or a small program in any language: [docs/ADAPTERS.md](docs/ADAPTERS.md).
+
+## License
+
+MIT. The demo pictures are 3D renders. The orb faces come from the Spark Orb V1 firmware; the Night Sky one is drawn from the HYG star database and Stellarium's constellation figures, both [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and that picture is under the same license. Not made by or connected with TP-Link, Bambu Lab or Frigate.
