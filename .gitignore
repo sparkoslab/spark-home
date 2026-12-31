@@ -8,3 +8,7 @@ home.yaml.bak
 layout.json
 key
 .DS_Store
+layout.json.bak
+modes.json
+infrared.json
+assist.db*

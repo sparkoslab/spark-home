@@ -4,21 +4,21 @@ import json
 from .config import write
 
 COLUMNS, TALLEST = 4, 6                                      # the grid the page draws; six rows fill a 4K wall screen
-TYPES = ("device", "room", "lights", "cameras", "clock")
+TYPES = ("device", "room", "lights", "cameras", "clock", "modes", "assist")
 
 
 def default(devices):
-    """A first arrangement. With one device of each kind it fills a 4 x 4 screen exactly."""
+    """A first arrangement: the modes, then with one device of each kind a full 4 x 4 block."""
     first = {}
     for d in devices:
         first.setdefault(d["kind"], d["id"])
     one = lambda kind: [("device", first[kind], 1, 2)] if kind in first else []       # noqa: E731
-    out = [("clock", "", 1, 1)] + one("climate")
+    out = ([("modes", "", 4, 1)] if first else []) + [("clock", "", 1, 1)] + one("climate")
     if "camera" in first:
         out.append(("cameras", "", 2, 2))
     if "light" in first or "plug" in first:
         out.append(("lights", "", 1, 3))
-    out += one("printer") + one("orb") + one("remote")
+    out += one("printer") + one("orb") + (one("ac") or one("tv") or one("remote"))
     return [{"id": "p%d" % n, "type": t, "ref": r, "w": w, "h": h} for n, (t, r, w, h) in enumerate(out, 1)]
 
 

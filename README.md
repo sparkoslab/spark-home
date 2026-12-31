@@ -1,6 +1,6 @@
 # Spark Home
 
-Every light, plug, thermostat, camera and printer on one page, from your own computer. No account and no cloud.
+Every light, plug, camera, speaker and old remote in your house in one app, from your own computer. No account and no cloud.
 
 ![Spark Home, the demo home](docs/dashboard.jpg)
 
@@ -19,9 +19,13 @@ Open <http://localhost:8335>. The home is made up: its lights remember, the room
 ## What it does
 
 - **Lab Dash:** a dashboard you arrange. Press Arrange, drag panes to move them, drag a corner to resize them. It is kept on your computer
-- **Home:** every room on one page, a tile per device: switches, dimmers, colors, warm to cool white, thermostats, remotes, a 3D printer
-- **Cams:** every camera on one page. A green dot means the picture is live, REC means Frigate is set to record it. The demo's workshop camera turns: drag to look around, pinch to zoom, set its home position, put it to sleep
+- **Home:** every room on one page, a tile per device: switches, dimmers, colors, warm to cool white, air conditioners, TVs, speakers, a 3D printer
+- **House modes:** Theater, Music, Privacy, Away and Fire. One tap on, one tap back to how it was
+- **Old remotes:** a dumb window AC or TV gets power, temperature, mode and volume on the page. An infrared blaster learns the buttons in Setup
+- **Cams:** every camera on one page. A green dot means the picture is live, REC means Frigate is set to record it. The demo's Lab Gimbal turns: drag to look around, pinch to zoom, set its home position, put it to sleep
 - **Orbs:** your Glass Orb and its faces
+- **Assist:** timers, alarms and a shopping list, in a small file on your computer
+- **Your own AI:** a local [MCP server](#let-an-ai-use-it), if you want one
 - **Rooms:** a button for each, with everything in it
 - **Every screen together:** a change on the phone shows on the wall screen at once
 - **Setup in the page:** it finds devices, you name them and pick a room
@@ -33,8 +37,24 @@ Open <http://localhost:8335>. The home is made up: its lights remember, the room
 | ![Looking around with a camera](docs/gimbal.jpg) | ![The Glass Orb](docs/orbs.jpg) |
 | **Arranging Lab Dash** | **One room** |
 | ![Arranging the dashboard](docs/arrange.jpg) | ![A room](docs/room.jpg) |
+| **Privacy Mode** | **Timers, alarms and the list** |
+| ![Cameras and the microphone off, the smoke ear on](docs/privacy.jpg) | ![Assist](docs/assist.jpg) |
 
-<img src="docs/phone.jpg" alt="Spark Home on a phone-sized screen: Lab Dash, Home, Cams and Orbs">
+<img src="docs/phone.jpg" alt="Spark Home on a phone-sized screen: Theater, the window AC, Privacy Mode and the camera that turns">
+
+## House modes
+
+| Mode | What one tap does |
+|---|---|
+| Theater | One room: color lamps go down to a warm 10%, other lights go out, TV and receiver come on |
+| Music | Every speaker plays in step, lamps take colors. Volumes stay where you left them |
+| Privacy | Every camera and microphone off, checked again every 20 seconds. **The smoke alarm ear stays on** |
+| Away | Lights, TV and AC off, plus the plugs you choose |
+| Fire | Cuts the plugs you choose, then every light swells red, once a second. **It calls nobody.** You start it; it never starts by itself |
+
+Tap again and everything goes back, except what you changed by hand meanwhile. Plugs cut by Fire stay off until you switch them on yourself.
+
+Privacy can only switch off what can be switched off: a camera that sleeps, one with an `off:` address, or one on a smart plug you name in Setup. Any other camera is only hidden on this page, and the bar at the top says so.
 
 ## Use your own devices
 
@@ -51,7 +71,12 @@ python3 -m spark_home
 | Any camera with a still-picture address | Type the address |
 | Bambu Lab printer | Through [Spark Printer](https://github.com/sparkoslab/spark-printer): progress and picture |
 | Glass Orb | Through the server of [Spark Orb V1](https://github.com/sparkoslab/spark-orb-v1): face and dim |
-| TV, AC and anything infrared | A remote whose buttons open addresses on your network. You need an infrared blaster that has such addresses |
+| Window AC, TV, receiver, anything infrared | An ESP32 infrared blaster with [this ESPHome file](examples/esphome-ir-blaster.yaml). Setup learns the buttons: press Learn, press the old remote. NEC, Pronto and raw codes work too |
+| Smart plugs with ESPHome | Type the address. Its web page has to be on (`web_server:`) |
+| Matter plugs | Through your own local Matter server. Type its address |
+| Tapo and Kasa plugs with the newest firmware (TPAP) that were set up with Matter | Same search, and `pip install cryptography`. No account |
+| Speakers | [Snapcast](https://github.com/badaix/snapcast). Type the address of its server |
+| Microphone, smoke alarm ear | A [bridge](docs/ADAPTERS.md) to the program that listens. Spark Home shows and switches it, it does no listening itself |
 | Thermostat, or something else | A small program of your own, a [bridge](docs/ADAPTERS.md). There is no ready-made thermostat support |
 
 For Tapo and Kasa, install [python-kasa](https://github.com/python-kasa/python-kasa) in its own corner and start Spark Home from there:
@@ -68,6 +93,16 @@ Everything you set up lands in `~/.spark-os/home.yaml`, a file you can read and 
 
 **On your phone or a wall screen:** start it with `--lan`. It prints an address with a key in it; open that once on each device. Never open it to the internet.
 
+## Let an AI use it
+
+`python3 -m spark_home.mcp` is a small [MCP](https://modelcontextprotocol.io) server over stdio. It lets an AI program on this computer see the home and switch lights, plugs, AC, TV, speakers, house modes, timers and the list. Start Spark Home, then add this to your AI program's settings:
+
+```json
+{"mcpServers": {"spark-home": {"command": "python3", "args": ["-m", "spark_home.mcp"], "cwd": "/path/to/spark-home"}}}
+```
+
+It gets the same checks as a tap on the page, and never camera pictures, addresses or passwords. What it does see (names, rooms, what is on, your list) goes wherever that AI runs. With a local model it stays home.
+
 ## Privacy and safety
 
 - The page and the server talk to your devices and to nothing else. No fonts, scripts or statistics from elsewhere.
@@ -78,8 +113,9 @@ Everything you set up lands in `~/.spark-os/home.yaml`, a file you can read and 
 
 ## What it can't do
 
-- No schedules, scenes, automations or voice.
-- Infrared goes one way. The page shows what it sent, not what the TV did.
+- No schedules, automations or voice. It is no fire alarm: keep your real smoke alarms.
+- Timers and alarms ring in the browser, so a page has to be open somewhere, touched once so it may make sound.
+- Infrared goes one way. The page shows what it sent, not what the AC did. If somebody used the old remote, set it right on the page.
 - Remotes and orbs always look reachable until you press something.
 - A power strip switches as a whole.
 - Cameras are a still picture about once a second. No sound and no recordings. For alerts use [Spark Cams](https://github.com/sparkoslab/spark-security-cams).
@@ -96,7 +132,9 @@ Everything you set up lands in `~/.spark-os/home.yaml`, a file you can read and 
 | Spark Printer | Tested with that app's own demo printer. Not with a live print |
 | Spark Orb V1 server | Tested with the real server and a program in place of the orb |
 | Tapo and Kasa | The real python-kasa package against a **pretend** older bulb and plug. **Not tried on a real bulb or plug**, nor with the newer sign-in |
-| Remotes and bridges | Pretend devices only |
+| Infrared, ESPHome and Matter plugs, Snapcast, bridges | Pretend devices only, written after the official docs and source. **No real blaster, plug or speaker tried with this app yet**, and the ESPHome file has not been compiled |
+| Tapo and Kasa plugs with TPAP | A pretend plug that does the real encryption. Not tried on a real one with this app |
+| House modes, Assist, MCP | Demo home and pretend devices |
 | A real phone, Safari, Windows, Linux | Not tried yet |
 
 If yours does something odd, open an issue, and leave your keys and addresses out of it.

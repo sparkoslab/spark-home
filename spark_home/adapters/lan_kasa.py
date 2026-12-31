@@ -224,6 +224,11 @@ class Kasa(Adapter):
             out, odd = [], []
 
             async def unsupported(e):
+                told = getattr(e, "discovery_result", None) or {}
+                told = told.get("result", told) if isinstance(told, dict) else {}
+                if "TPAP" in str(told.get("mgt_encrypt_schm")) and told.get("mac") and getattr(e, "host", None):       # adapters/lan_plug.py speaks this one
+                    return odd.append({"name": told.get("device_model") or "Tapo or Kasa plug", "adapter": "lan_plug", "type": "tpap", "kind": "plug", "host": e.host, "mac": told["mac"],
+                                       "where": "%s at %s" % (told.get("device_model") or "plug", e.host)})
                 odd.append({"name": "A Tapo or Kasa device", "where": getattr(e, "host", None) or "", "note": "python-kasa doesn't support this model or its firmware yet"})
 
             found = await kasa.Discover.discover(credentials=sign_in(options), on_unsupported=unsupported, **({"target": address} if address else {}))

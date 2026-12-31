@@ -7,7 +7,7 @@ from .test_page import sync_playwright
 from .test_server import ROOT
 
 SIZES = {"desktop": {}, "phone": {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}}
-VIEWS = ("", "*home", "*cams", "*orbs")
+VIEWS = ("", "*home", "*cams", "*orbs", "*assist")
 # what sticks out of the page sideways, and which buttons are too small for a finger or lie under another part
 WIDE = "[document.documentElement.scrollWidth, innerWidth]"
 SMALL = """[...document.querySelectorAll('#main button, #top button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.width < 30 || r.height < 30); }).map(b => b.outerHTML.slice(0, 90))"""
@@ -19,7 +19,7 @@ class Glass(unittest.TestCase):
     open, state, until, clean = test_page.Page.open, test_page.Page.state, test_page.Page.until, test_page.Page.clean
 
     def cam(self):
-        return self.state("workshop-cam")
+        return self.state("lab-gimbal")
 
     def test_every_page_fits(self):
         for name, size in SIZES.items():
@@ -61,8 +61,8 @@ class Glass(unittest.TestCase):
         self.until(lambda: self.state("porch-light")["brightness"] == 20, "slider")
         p.click(".ht.climate [data-step='1']")
         self.until(lambda: self.state("thermostat")["target"] == 71, "warmer")
-        p.click(".ht [aria-label='TV Mute']")
-        self.until(lambda: self.state("tv")["last"] == "Mute", "remote")
+        p.click(".ht [aria-label='TV Input']")
+        self.until(lambda: self.state("tv")["last"] == "Input", "remote")
         p.click("[data-open=floor-lamp]")
         p.click("dialog [data-v='#34e27a']")
         self.until(lambda: self.state("floor-lamp")["rgb"] == "#34e27a", "color in the window")
@@ -72,13 +72,129 @@ class Glass(unittest.TestCase):
         p.wait_for_selector(".glassorb")
         p.click("[data-tab='*home']")
         p.click("[data-off]")
-        self.until(lambda: not any(d["state"].get("on") for d in self.home.view()["devices"]), "all off")
+        self.until(lambda: not any(d["state"]["on"] for d in self.home.view()["devices"] if d["kind"] in ("light", "plug")), "all off")
+        self.clean()
+
+    def test_modes_on_both_sizes(self):
+        """One tap for a mode, on the Home page and on Lab Dash; a bar says what Privacy did and that the smoke ear stays on."""
+        for name, size in SIZES.items():
+            p = self.page = self.open(**size)
+            p.click("#tabs [data-tab='*home']")
+            p.click("#main [data-mode=theater]")
+            p.wait_for_selector("[data-mode=theater][aria-pressed=true]")
+            p.wait_for_selector(".ht.tv.on >> text=Receiver")
+            self.until(lambda: self.state("floor-lamp")["brightness"] == 10 and self.state("tv")["on"], "theater")
+            self.assertEqual(p.locator(".strip").count(), 0, "a mode you can see needs no bar")
+            p.click("#main [data-mode=privacy]")
+            bar = p.locator(".strip")
+            bar.wait_for()
+            self.until(lambda: "Smoke Ear stays on" in bar.inner_text() and "6 cameras off" in bar.inner_text() and "1 mic off" in bar.inner_text(), "the bar")
+            for view in VIEWS:
+                p.click("#tabs [data-tab='%s']" % view)
+                self.assertTrue(bar.is_visible(), view)
+                self.assertLessEqual(*p.evaluate(WIDE))
+            p.click("#tabs [data-tab='*cams']")
+            self.assertEqual((p.locator(".camgrid em >> text=Off for privacy").count(), p.locator(".camgrid img[src]:not([hidden])").count(), p.locator(".camgrid .dot.live").count()), (6, 0, 0), name)
+            p.click("[data-big=lab-gimbal]")
+            self.assertTrue(p.locator("dialog [data-sleep]").is_disabled())
+            p.click("[data-close]")
+            p.click("#tabs [data-tab='']")
+            p.click(".strip button")                         # End
+            self.until(lambda: not self.state("kitchen-cam")["asleep"] and p.locator(".strip").count() == 0, "ended")
+            p.click("#main [data-mode=theater]")
+            self.until(lambda: self.state("floor-lamp")["brightness"] == 72 and not self.state("tv")["on"], "back to how it was")
+            self.assertEqual([m for m in self.bad if "503" not in m], [])       # a picture asked for in the moment privacy started is refused, as it should be
+            self.assertEqual(self.away, [])
+
+    def test_fire_bar(self):
+        p = self.page = self.open(**SIZES["phone"])
+        p.tap("#main [data-mode=fire]")
+        p.wait_for_selector(".strip.hot >> text=This calls nobody")
+        p.tap(".strip.hot button")
+        self.until(lambda: not self.home.modes.on, "ended")
+        self.home.of("smoke-ear").set("smoke-ear", alarm=True)
+        p.wait_for_selector(".strip.hot >> text=Hears a smoke alarm")
+        self.clean()
+
+    def test_window_ac(self):
+        for size in SIZES.values():
+            p = self.page = self.open(**size)
+            p.click("#tabs [data-tab='*home']")
+            self.assertTrue(p.locator(".ht.ac [data-step='-1']").is_disabled())
+            p.click(".ht [aria-label='Window AC'][role=switch]")
+            p.click(".ht.ac [data-step='-1']")
+            p.click(".ht.ac [data-step='-1']")
+            p.wait_for_selector(".ht.ac >> text=70°")
+            p.click(".ht.ac [data-v=fan]")
+            self.until(lambda: (self.state("window-ac")["on"], self.state("window-ac")["target"], self.state("window-ac")["mode"]) == (True, 70, "fan"), "AC")
+            p.click("[data-open=window-ac]")
+            p.click("dialog summary")
+            p.click("dialog [data-fix='1']")
+            p.click("dialog [data-fix=off]")
+            self.until(lambda: (self.state("window-ac")["on"], self.state("window-ac")["target"]) == (False, 71), "set right by hand")
+            self.assertTrue(p.locator("dialog details").get_attribute("open") is not None, "it stays open while you use it")
+            p.click("[data-close]")
+            p.fill(".ht [data-s=living-room-speaker-volume]", "12")
+            p.click("[data-mute=living-room-speaker]")
+            self.until(lambda: (self.state("living-room-speaker")["volume"], self.state("living-room-speaker")["mute"]) == (12, True), "speaker")
+            self.clean()
+
+    def test_assist(self):
+        for size in SIZES.values():
+            p = self.page = self.open(**size)
+            book = lambda: self.home.assist.view()           # noqa: E731
+            p.click("#tabs [data-tab='*assist']")
+            p.fill("[data-form=timer] [name=minutes]", "0.02")
+            p.fill("[data-form=timer] [name=label]", "<b>Eggs</b>")
+            p.click("[data-form=timer] .primary")
+            p.wait_for_selector(".strip >> text=<b>Eggs</b>")
+            p.click("[data-snooze]")
+            p.wait_for_selector(".strip", state="detached")
+            p.wait_for_selector(".line >> text=8:5")
+            p.click(".line [aria-label='Remove <b>Eggs</b>']")
+            p.click("[data-timer='10']")
+            self.until(lambda: [c["label"] for c in book()["clock"]] == ["Timer", "Wake up"], "timers")
+            p.fill("[data-form=alarm] [name=at]", "07:30")
+            p.click("[data-day='5']")
+            p.wait_for_timeout(1200)                         # news arrives; what was typed must stay
+            p.click("[data-form=alarm] .primary")
+            self.until(lambda: ("07:30", "5") in [(c["at"], c["days"]) for c in book()["clock"]], "alarm")
+            p.wait_for_selector("text=Alarm · Sat")
+            p.fill("[data-form=list] input", "Bread")
+            p.keyboard.press("Enter")
+            p.click("[data-tick][aria-label=Bread]")
+            self.until(lambda: {x["text"]: x["done"] for x in book()["list"]}.get("Bread") == 1, "ticked")
+            p.click("[data-unlist]")
+            self.until(lambda: len(book()["list"]) == 3, "cleared")
+            self.clean()
+
+    def test_setup_infrared_and_modes(self):
+        p = self.page = self.open(**SIZES["phone"])
+        p.tap("#setup")
+        p.tap("[data-irtype=tv]")
+        p.fill("[data-form=infra] [name=name]", "Den TV")
+        p.fill("[data-form=infra] [name=room]", "Den")
+        p.tap("[data-learn=Power]")
+        p.wait_for_selector("[data-code=Power][placeholder='Press it on the remote now']")
+        self.until(lambda: p.input_value("[data-code=Power]").startswith("nec "), "learned")
+        p.fill("[data-code='Input']", "nec 0x04 0x0B")
+        p.tap("[data-try=Input]")
+        p.wait_for_selector("#toast.on >> text=Sent Input")
+        self.assertLessEqual(*p.evaluate(WIDE))
+        self.assertEqual(p.evaluate(SMALL), [])
+        p.tap("[data-form=infra] button.primary:not([type=button])")
+        self.until(lambda: self.home.conf["devices"][-1]["name"] == "Den TV", "saved")
+        self.assertEqual((self.home.of("den-tv").kind("den-tv"), self.home.of("den-tv").can("den-tv")["buttons"]), ("tv", ["Input"]))
+        p.tap("[data-theater=Den]")
+        self.until(lambda: self.home.modes.room() == "Den", "theater room")
+        p.tap("[data-pickplug=string-lights][data-in='fire.cut']")
+        self.until(lambda: self.home.modes.choice("fire", "cut") == ["soldering-station", "desk-fan", "string-lights"], "fire plugs")
         self.clean()
 
     def test_cams(self):
         p = self.page = self.open()
         p.click("[data-tab='*cams']")
-        p.wait_for_function("[...document.querySelectorAll('.camgrid img')].filter(x => x.naturalWidth >= 960).length === 6")
+        self.until(lambda: p.evaluate("[...document.querySelectorAll('.camgrid img')].filter(x => x.naturalWidth >= 960).length") == 6, "six pictures")
         self.assertEqual([p.locator(".camgrid " + s).count() for s in (".cam", ".dot.live", ".rec")], [6, 6, 6])
         small = p.locator(".camgrid .cam").first.bounding_box()["width"]
         p.click("[data-wide='1']")
@@ -101,7 +217,7 @@ class Glass(unittest.TestCase):
     def test_gimbal_with_the_mouse(self):
         p = self.page = self.open()
         p.click("[data-tab='*cams']")
-        p.click("[data-big=workshop-cam]")
+        p.click("[data-big=lab-gimbal]")
         stage = p.locator("[data-stage]")
         b = stage.bounding_box()
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
@@ -125,7 +241,7 @@ class Glass(unittest.TestCase):
         self.until(lambda: self.cam()["zoom"] < kept[2], "keys")
         p.click("[data-v=home]")
         self.until(lambda: [self.cam()[k] for k in ("pan", "tilt", "zoom")] == kept, "home")
-        self.assertAlmostEqual(p.evaluate("turn(dev('workshop-cam'), 100, 0, 1), dev('workshop-cam').state.pan"), 33.33, delta=.01)      # the page stops at the edge by itself, before the server says so
+        self.assertAlmostEqual(p.evaluate("turn(dev('lab-gimbal'), 100, 0, 1), dev('lab-gimbal').state.pan"), 33.33, delta=.01)      # the page stops at the edge by itself, before the server says so
         for _ in range(9):
             p.mouse.move(x, y)
             p.mouse.down()
@@ -140,7 +256,7 @@ class Glass(unittest.TestCase):
     def test_gimbal_asleep(self):
         p = self.page = self.open()
         p.click("[data-tab='*cams']")
-        p.click("[data-big=workshop-cam]")
+        p.click("[data-big=lab-gimbal]")
         p.wait_for_selector("[data-stage] img[src]")
         p.click("[data-sleep]")
         self.until(lambda: self.cam()["asleep"], "asleep")
@@ -162,7 +278,7 @@ class Glass(unittest.TestCase):
     def test_gimbal_pinch(self):
         p = self.page = self.open(**SIZES["phone"])
         p.tap("[data-tab='*cams']")
-        p.tap("[data-big=workshop-cam]")
+        p.tap("[data-big=lab-gimbal]")
         b = p.locator("[data-stage]").bounding_box()
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
         finger = p.context.new_cdp_session(p)
@@ -216,8 +332,8 @@ class Glass(unittest.TestCase):
     def test_a_home_without_cameras_or_orbs(self):
         p = self.page = self.open()
         with self.home.saving:
-            self.home.save({**self.home.conf, "devices": [d for d in self.home.conf["devices"] if d["kind"] == "light"]})
-        self.until(lambda: p.locator("#tabs button").count() == 2, "only the pages that have something on them")
+            self.home.save({**self.home.conf, "devices": [d for d in self.home.conf["devices"] if d["kind"] == "light"], "modes": {}})
+        self.until(lambda: p.locator("#tabs button").count() == 3, "only the pages that have something on them")
 
 
 class Files(unittest.TestCase):

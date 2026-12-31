@@ -25,6 +25,7 @@ devices:
     adapter: local_http
     type: camera
     url: "http://192.168.1.50/snapshot.jpg"
+    plug: desk-plug                    # the smart plug it hangs on, so Privacy can really switch it off
 
   - name: "3D Printer"                 # the Spark Printer app
     room: "Workshop"
@@ -40,13 +41,67 @@ devices:
     url: "http://192.168.1.50:9341"
     key: "abc123"                      # push_key from hub.json
 
-  - name: "TV"                         # an infrared blaster, or anything else that acts when an address is opened
+  - name: "Window AC"                  # infrared: an ESPHome blaster stands in for the old remote. Setup learns these codes for you
+    room: "Living Room"
+    adapter: lan_ir
+    type: ac
+    blaster: "http://192.168.1.50"
+    range:
+      - 60
+      - 86
+    codes:                             # Learn writes long pronto codes; these short NEC ones are made up
+      Power: "nec 0x10 0x01"
+      Cooler: "nec 0x10 0x02"
+      Warmer: "nec 0x10 0x03"
+      Cool: "nec 0x10 0x04"
+      Fan: "nec 0x10 0x05"
+      Heat: "nec 0x10 0x06"
+
+  - name: "TV"
+    room: "Living Room"
+    adapter: lan_ir
+    type: tv
+    blaster: "http://192.168.1.50"
+    codes:
+      Power: "nec 0x04 0x08"
+      Input: "nec 0x04 0x0B"
+      Vol -: "nec 0x04 0x03"
+      Vol +: "nec 0x04 0x02"
+
+  - name: "Fan"                        # anything else that acts when an address is opened
     room: "Living Room"
     adapter: local_http
     type: buttons
     buttons:
-      Power: "http://192.168.1.50:8080/ir/tv/power"
-      Mute: "http://192.168.1.50:8080/ir/tv/mute"
+      Power: "http://192.168.1.50:8080/fan/power"
+      Faster: "http://192.168.1.50:8080/fan/faster"
+
+  - name: "Heater Plug"                # a plug that runs ESPHome with its web page on
+    room: "Living Room"
+    adapter: lan_plug
+    type: esphome
+    url: "http://192.168.1.50"
+    switch: "Relay"
+
+  - name: "Desk Plug"                  # a Matter plug, through your own Matter server
+    room: "Desk"
+    adapter: lan_plug
+    type: matter
+    url: "ws://192.168.1.50:5580/ws"
+    node: 4
+
+  - name: "Kitchen Speaker"            # Snapcast: every speaker in step
+    room: "Kitchen"
+    adapter: snapcast
+    url: "http://192.168.1.50:1780"
+    client: "Kitchen"
+
+  - name: "Smoke Ear"                  # your own bridge that listens for the beep of a smoke alarm. Privacy mode never switches it off
+    room: "Hallway"
+    adapter: local_http
+    type: bridge
+    kind: smoke
+    url: "http://192.168.1.50:8091/ear"
 
   - name: "Thermostat"                 # your own small bridge program, see docs/ADAPTERS.md
     room: "Living Room"
@@ -54,3 +109,14 @@ devices:
     type: bridge
     kind: climate
     url: "http://192.168.1.50:8090/thermostat"
+
+# What the house modes work on. Setup has buttons for this.
+modes:
+  theater:
+    room: "Living Room"
+  fire:                                # these plugs lose power when you start Fire
+    cut:
+      - heater-plug
+  away:                                # these are switched off with the lights
+    plugs:
+      - desk-plug

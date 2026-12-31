@@ -1,0 +1,69 @@
+# An infrared blaster for Spark Home: it learns the buttons of an old remote and sends them again. No cloud, no app, no Home Assistant.
+#
+# The pins are those of the Athom ESP32 IR/RF blaster. For your own ESP32: an infrared LED with a transistor on one pin, a 38 kHz receiver
+# (TSOP38238, VS1838B) on another, and those two pin numbers below.
+#
+#   pip install esphome
+#   esphome run esphome-ir-blaster.yaml        the first time over USB
+#
+# It needs an ESPHome that has "infrared:" (2026 and newer). In home.yaml:   blaster: "http://<the address it prints>"
+
+esphome:
+  name: ir-blaster
+  friendly_name: IR Blaster
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_HTTPD_MAX_REQ_HDR_LEN: "4096"      # room for the long codes of air conditioners
+
+# After flashing, the blaster opens a network of its own called ir-blaster. Join it with a phone and pick your home network there.
+wifi:
+  ap: {}
+captive_portal:
+
+logger:
+  baud_rate: 0
+
+ota:
+  - platform: esphome
+
+# Anybody on your home network can open this page and press buttons. ESPHome can ask for a password here (auth:), but Spark Home can't send one yet.
+web_server:
+  port: 80
+  version: 3
+
+remote_transmitter:
+  id: ir_out
+  pin: GPIO25
+  carrier_duty_percent: 50%
+
+remote_receiver:
+  id: ir_in
+  pin:
+    number: GPIO33
+    inverted: true
+    mode:
+      input: true
+      pullup: true
+  tolerance: 40%
+  idle: 25ms
+  on_pronto:
+    then:
+      - lambda: |-
+          static uint32_t presses = 0;
+          id(ir_learned).publish_state(std::to_string(++presses) + " " + x.data);
+
+# Spark Home sends codes here
+infrared:
+  - platform: ir_rf_proxy
+    name: IR
+    remote_transmitter_id: ir_out
+
+# and listens here while you press Learn. The number in front counts the presses.
+text_sensor:
+  - platform: template
+    id: ir_learned
+    name: IR Learned

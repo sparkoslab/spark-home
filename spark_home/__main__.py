@@ -1,6 +1,7 @@
 """python3 -m spark_home            open http://localhost:8335
 python3 -m spark_home --demo     a made-up home, nothing needed
 python3 -m spark_home --lan      also usable from your phone and other screens at home, with a key
+python3 -m spark_home.mcp        let an AI on this computer use the running app, see README
 python3 -m spark_home --find     list the Tapo and Kasa devices on your network, then stop"""
 import argparse
 import os
@@ -18,7 +19,8 @@ def build(home):
     site.home = home
     for method, path, fn in (("GET", "home", home.view), ("GET", "events", home.events), ("GET", "picture", home.picture), ("GET", "setup", home.setup),
                              ("POST", "command", home.command), ("POST", "layout", home.arrange), ("POST", "setup/find", home.find), ("POST", "setup/add", home.add),
-                             ("POST", "setup/change", home.change), ("POST", "setup/sign-in", home.sign_in)):
+                             ("POST", "setup/change", home.change), ("POST", "setup/sign-in", home.sign_in),
+                             ("POST", "setup/modes", home.choose), ("POST", "setup/infrared", home.infrared), ("POST", "mode", home.mode), ("POST", "assist", home.assist.command)):
         site.route(method, "/api/" + path, fn)
     return site
 

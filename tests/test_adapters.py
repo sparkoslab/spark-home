@@ -52,17 +52,17 @@ class DemoHome(unittest.TestCase):
         a = begin(self, Demo, HOME["devices"])
         for i, d in a.devices.items():
             can = a.can(i)
-            for action, value in (("power", True), ("brightness", 30), ("kelvin", 4000), ("color", "#00ff00"), ("target", 75), ("mode", "cool"), ("face", "moon"), ("dim", True), ("press", "Power")):
+            if can.get("picture"):
+                self.assertEqual(a.picture(i)[:2], b"\xff\xd8")
+            for action, value in (("power", True), ("brightness", 30), ("kelvin", 4000), ("color", "#00ff00"), ("target", 75), ("mode", "cool"), ("face", "moon"), ("dim", True), ("press", "Power"), ("press", "Input"), ("volume", 44), ("mute", True), ("sleep", True)):
                 try:
                     value = clean(can, action, value)
                 except BadCommand:
                     continue
                 a.command(i, action, value)
                 s = a.state(i)
-                self.assertEqual({"power": s.get("on"), "color": s.get("rgb"), "press": s.get("last")}.get(action, s.get(action)), value, (i, action))
-            if can.get("picture"):
-                self.assertEqual(a.picture(i)[:2], b"\xff\xd8")
-        self.assertEqual({a.kind(i) for i in a.devices}, {"light", "plug", "climate", "remote", "orb", "printer", "camera"})
+                self.assertEqual({"power": s.get("on"), "color": s.get("rgb"), "press": s.get("last"), "sleep": s.get("asleep")}.get(action, s.get(action)), value, (i, action))
+        self.assertEqual({a.kind(i) for i in a.devices}, {"light", "plug", "climate", "remote", "orb", "printer", "camera", "ac", "tv", "speaker", "mic", "smoke"})
 
     def test_the_room_warms_up(self):
         a = begin(self, Demo, [d for d in HOME["devices"] if d["kind"] == "climate"])
@@ -132,6 +132,26 @@ class OnMyNetwork(unittest.TestCase):
         until(self, lambda: a.state("t")["online"])
         a.command("t", "target", 74)
         self.assertEqual(a.state("t"), {"online": True, "error": "", "temp": 67.5, "target": 74, "mode": "heat"})
+
+    def test_a_microphone_and_the_ear(self):
+        mic = {"on": True}
+        w = Web(self, {("GET", "/mic"): lambda _: mic, ("POST", "/mic"): lambda b: mic.update(on=b["value"]) or mic, ("GET", "/ear"): {"listening": True, "alarm": False}})
+        a = begin(self, LocalHttp, [{"name": "Mic", "type": "bridge", "kind": "mic", "url": w.url + "/mic"}, {"name": "Ear", "type": "bridge", "kind": "smoke", "url": w.url + "/ear"}])
+        until(self, lambda: a.state("mic")["online"] and a.state("ear")["online"])
+        a.command("mic", "power", False)
+        self.assertEqual((a.state("mic")["on"], a.state("ear")["listening"], a.can("ear")), (False, True, {}))      # nothing to switch off
+
+    def test_a_camera_with_an_off_address(self):
+        w = Web(self, {("GET", "/x.jpg"): JPEG, ("POST", "/off"): {}, ("POST", "/on"): {}})
+        a = begin(self, LocalHttp, [{"name": "Cam", "type": "camera", "url": w.url + "/x.jpg", "off": w.url + "/off", "on": w.url + "/on"}])
+        self.assertTrue(a.can("cam")["sleep"])
+        a.command("cam", "sleep", True)
+        n = len(w.seen)
+        with self.assertRaisesRegex(safe.DeviceError, "off"):
+            a.picture("cam")
+        self.assertEqual(len(w.seen), n)                     # not even asked
+        a.command("cam", "sleep", False)
+        self.assertEqual(a.picture("cam"), JPEG)
 
     def test_the_example_bridge(self):
         with socket.create_server(("127.0.0.1", 0)) as s:
@@ -337,7 +357,7 @@ class RealPackage(unittest.TestCase):
 
 class Plugins(unittest.TestCase):
     def test_found_by_itself(self):
-        self.assertEqual(set(all_adapters()), {"demo", "lan_kasa", "local_http"})
+        self.assertEqual(set(all_adapters()), {"demo", "lan_kasa", "local_http", "lan_ir", "lan_plug", "snapcast"})
 
     def test_a_second_copy_never_starts_devices(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Demo, "start") as start:

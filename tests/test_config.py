@@ -21,8 +21,8 @@ ODD = {"home": "Bob's \"place\": #1 - ünï 日本 \u2028 \x85 \\ end", "n": 3, 
 class Reading(unittest.TestCase):
     def test_example(self):
         c = config.load(Path(__file__).resolve().parents[1] / "home.example.yaml", A)
-        self.assertEqual([d["id"] for d in c["devices"]], ["floor-lamp", "front-door", "garage", "3d-printer", "glass-orb", "tv", "thermostat"])
-        self.assertEqual(c["devices"][5]["buttons"]["Mute"], "http://192.168.1.50:8080/ir/tv/mute")
+        self.assertEqual([d["id"] for d in c["devices"]], ["floor-lamp", "front-door", "garage", "3d-printer", "glass-orb", "window-ac", "tv", "fan", "heater-plug", "desk-plug", "kitchen-speaker", "smoke-ear", "thermostat"])
+        self.assertEqual(c["devices"][6]["codes"]["Vol +"], "nec 0x04 0x02")
         self.assertEqual(c["home"], "My Home")
 
     def test_by_hand(self):
@@ -42,7 +42,7 @@ class Reading(unittest.TestCase):
                            ({"name": "C", "adapter": "local_http", "type": "camera", "url": "http://h:99999/"}, "needs an address like"), ({"name": "C", "adapter": "local_http", "type": "tv"}, "type is one of"),
                            ({"name": "C", "adapter": "local_http", "type": "bridge", "url": "http://h", "kind": "rocket"}, "kind is one of"),
                            ({"name": "C", "adapter": "local_http", "type": "bridge", "url": "http://h", "kind": "light", "can": {"brightness": [5, 1]}}, "can: is written"),
-                           ({"name": "C", "adapter": "local_http", "type": "camera", "url": "http://h", "key": "a\r\nX: y"}, "the key has"), ({"name": "D", "adapter": "demo", "kind": "x"}, "kind is light")):
+                           ({"name": "C", "adapter": "local_http", "type": "camera", "url": "http://h", "key": "a\r\nX: y"}, "the key has"), ({"name": "D", "adapter": "demo", "kind": "x"}, "kind is one of light")):
             with self.assertRaisesRegex(config.ConfigError, words, msg=str(bad)):
                 config.check({"devices": [bad]}, A)
         with self.assertRaisesRegex(config.ConfigError, "two devices"):

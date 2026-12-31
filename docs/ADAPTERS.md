@@ -18,6 +18,8 @@ The state, by kind. Leave out what you don't know.
 | `light` | `on`, `brightness` 1 to 100, `kelvin`, `rgb` as `"#ff8800"` | `power` true/false, `brightness`, `kelvin`, `color` |
 | `plug` | `on`, `watts` | `power` |
 | `climate` | `temp` and `target` in °F, `mode` | `target`, `mode` |
+| `mic` | `on` | `power` |
+| `smoke` | `listening`, `alarm` | none. No mode ever switches it off |
 
 A light starts with on/off and brightness, a thermostat with 50 to 90 °F and off, heat, cool, auto. Say so if yours is different:
 
@@ -40,6 +42,24 @@ A light starts with on/off and brightness, a thermostat with 50 to 90 °F and of
 ```
 
 With a `key:` in the entry, every request carries `Authorization: Bearer <key>`. [examples/bridge_thermostat.py](../examples/bridge_thermostat.py) is a complete bridge.
+
+### Cameras and Privacy mode
+
+A camera entry may say how it is really switched off: `off:` and `on:`, two addresses on your network that get a `POST`, or `plug:`, the id of the smart plug it hangs on. Without either, Privacy mode can only hide its picture, and the page says so. A `smoke` device may also have a `plug:`, which no mode and no "All off" will touch.
+
+## Infrared codes
+
+In `codes:` of a `lan_ir` device, and in the boxes on the Setup page:
+
+| Written like | Is |
+|---|---|
+| `nec 0x04 0x08` | the most common kind, two bytes or the full 16 bits of each |
+| `pronto 0000 006D 0022 ...` | what code lists on the internet use, and what Learn gives you |
+| `raw 38000 9000 -4500 560 ...` | the carrier in Hz, then microseconds on, -off, on, -off |
+| `button Power` | a button you made yourself on the ESPHome box |
+| `http://192.168.1.50/x` | any other address on your network, opened with `POST` |
+
+An `ac` needs `Power` (or `On` and `Off`), and can have `Warmer`, `Cooler` and one button per mode. If the remote has a single `Mode` button that steps through them, add `modes:` with the order. A `tv` and a `remote` can have any buttons.
 
 ## An adapter
 

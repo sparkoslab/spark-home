@@ -187,6 +187,10 @@ def check(c, adapters):
         if why:
             raise ConfigError('"%s": %s' % (name, why))
         out.append(d)
+    from .modes import wrong                                 # here, not on top: modes.py needs write() from this file
+    why = wrong(c.get("modes") or {}, out)
+    if why:
+        raise ConfigError(why)
     return {**c, "home": str(c.get("home") or "Home"), "devices": out}
 
 

@@ -4,7 +4,9 @@
     type: printer   the Spark Printer app
     type: orb       the example server of Spark Orb V1
     type: buttons   one address per button, opened with POST: infrared blasters, webhooks, your own scripts
-    type: bridge    your own small program for a light, plug or thermostat (docs/ADAPTERS.md)
+    type: bridge    your own small program for a light, plug, thermostat, microphone or smoke alarm ear (docs/ADAPTERS.md)
+
+A camera can have off: and on:, two addresses that really switch it off and on, or plug:, the smart plug it hangs on. Privacy mode uses them.
 
 Internet addresses are refused on every single request, see safe.py."""
 import json
@@ -21,9 +23,9 @@ LOOK = 5                                                     # seconds between t
 LOOK_CAMERA = 30                                             # a camera nobody watches is only asked whether it is still there
 FRESH = 0.5                                                  # several open pages share one picture this long
 FACES = ["sphere", "sun", "earth", "moon", "blackhole", "nebula", "plasma", "eye", "zodiac", "world", "hub", "sky", "globe", "music", "album", "movie", "timers"]
-BRIDGE = {"light": {"power": True, "brightness": [1, 100]}, "plug": {"power": True}, "climate": {"target": [50, 90], "modes": ["off", "heat", "cool", "auto"]}}
+BRIDGE = {"light": {"power": True, "brightness": [1, 100]}, "plug": {"power": True}, "climate": {"target": [50, 90], "modes": ["off", "heat", "cool", "auto"]}, "mic": {"power": True}, "smoke": {}}
 NEEDS = {"camera": "url", "printer": "url", "orb": "url", "bridge": "url", "buttons": "buttons"}
-STATE = {"on": bool, "brightness": (int, float), "kelvin": (int, float), "rgb": str, "watts": (int, float), "temp": (int, float), "target": (int, float), "mode": str}
+STATE = {"on": bool, "brightness": (int, float), "kelvin": (int, float), "rgb": str, "watts": (int, float), "temp": (int, float), "target": (int, float), "mode": str, "listening": bool, "alarm": bool}
 
 
 def is_jpeg(b):
@@ -31,7 +33,7 @@ def is_jpeg(b):
 
 
 class LocalHttp(Adapter):
-    NAME, LABEL = "local_http", "On my network"
+    NAME, LABEL, BY_ADDRESS = "local_http", "On my network", True
 
     def __init__(self, *a):
         super().__init__(*a)
@@ -48,7 +50,9 @@ class LocalHttp(Adapter):
         d = self.devices[i]
         while True:
             try:
-                if d["type"] == "camera":
+                if d["type"] == "camera" and self.state(i).get("asleep"):
+                    pass                                     # it was switched off on purpose, so nobody asks it for a picture
+                elif d["type"] == "camera":
                     self.picture(i, LOOK_CAMERA)
                     if d.get("camera"):
                         self.set(i, rec=self.records(i))
@@ -102,6 +106,8 @@ class LocalHttp(Adapter):
 
     def picture(self, i, fresh=FRESH):
         d = self.devices[i]
+        if self.state(i).get("asleep"):
+            raise DeviceError("this camera is off")
         with self.busy[i]:
             at, jpeg = self.frames.get(i, (0, b""))
             if time.time() - at < fresh:
@@ -130,7 +136,7 @@ class LocalHttp(Adapter):
         d = self.devices[i]
         if d["type"] == "bridge":
             return d.get("can") or BRIDGE[d["kind"]]
-        return {"orb": {"faces": FACES, "dim": True}, "buttons": {"buttons": list(d.get("buttons") or {})}}.get(d["type"], {"picture": True})
+        return {"orb": {"faces": FACES, "dim": True}, "buttons": {"buttons": list(d.get("buttons") or {})}}.get(d["type"], {"picture": True, **({"sleep": True} if d.get("off") and d.get("on") else {})})
 
     def command(self, i, action, value):
         d = self.devices[i]
@@ -138,6 +144,10 @@ class LocalHttp(Adapter):
             if d["type"] == "buttons":
                 safe.ask(d["buttons"][value], **self.how(i, method="POST", body={"button": value}))
                 return self.set(i, online=True, error="", last=value)
+            if d["type"] == "camera":
+                safe.ask(d["off" if value else "on"], **self.how(i, method="POST", body={}))
+                self.frames.pop(i, None)
+                return self.set(i, error="", asleep=value, **({"rec": False} if value else {}))
             if d["type"] == "orb":
                 rooms = {"rooms": d["rooms"]} if d.get("rooms") else {}
                 body = {"t": "cfg", "face": value, **rooms} if action == "face" else {"t": "sleep", "on": value, **rooms}
@@ -166,7 +176,7 @@ class LocalHttp(Adapter):
         if d.get("key") is not None and re.search(r"[\x00-\x20;\x7f-\U0010ffff]", str(d["key"])):
             return "the key has a character in it that keys don't have"
         try:
-            for url in d["buttons"].values() if need == "buttons" else [d["url"]]:
+            for url in d["buttons"].values() if need == "buttons" else [d["url"]] + [d[k] for k in ("off", "on") if d["type"] == "camera" and d.get(k)]:
                 safe.split(url)
         except DeviceError as e:
             return str(e)

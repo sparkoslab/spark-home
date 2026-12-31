@@ -63,8 +63,9 @@ def split(url):
     return u, port or (443 if u.scheme == "https" else 80)
 
 
-def ask(url, method="GET", body=None, headers=None, timeout=6, allow_internet=False, self_signed=False):
-    """One request. Returns (content type, bytes). Anything but a 2xx answer is a DeviceError."""
+def ask(url, method="GET", body=None, form=None, headers=None, timeout=6, allow_internet=False, self_signed=False):
+    """One request. body is sent as JSON, form as a web form, both may be bytes. Returns (content type, bytes). Anything but a 2xx answer
+    is a DeviceError."""
     u, port = split(url)
     head = {"Connection": "close", **(headers or {})}
     if u.username is not None:
@@ -72,8 +73,11 @@ def ask(url, method="GET", body=None, headers=None, timeout=6, allow_internet=Fa
         head["Authorization"] = "Basic " + base64.b64encode(pair.encode()).decode()
     data = None
     if body is not None:
-        data = json.dumps(body).encode()
-        head["Content-Type"] = "application/json"
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        head.setdefault("Content-Type", "application/json")
+    elif form is not None:
+        data = form.encode()
+        head["Content-Type"] = "application/x-www-form-urlencoded"
     conn = http.client.HTTPConnection(u.hostname, port, timeout=timeout)
     try:
         sock = connect(u.hostname, port, timeout, allow_internet)

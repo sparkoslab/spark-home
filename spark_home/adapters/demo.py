@@ -1,11 +1,12 @@
 """A made-up home, so you can try everything without owning anything. The lights remember, the room warms up, the print moves along.
 Every picture is a computer-made 3D render; no real place."""
+import random
 import threading
 import time
 from pathlib import Path
 
 from ..safe import DeviceError
-from .base import Adapter, BadCommand
+from .base import KINDS, Adapter, BadCommand
 
 SCENES = ("living", "shop", "porch", "drive", "yard", "kitchen", "printer")
 PICTURES = Path(__file__).resolve().parents[1] / "demo"
@@ -22,26 +23,39 @@ def _d(name, room, kind, **more):
 HOME = {"home": "Demo Home", "devices": [
     _d("Floor Lamp", "Living Room", "light", color=True, start={"on": True, "brightness": 72, "rgb": "#ff9a3c"}),
     _d("Ceiling Light", "Living Room", "light", start={"on": False, "brightness": 60, "kelvin": 3000}),
-    _d("Thermostat", "Living Room", "climate"),
-    _d("TV", "Living Room", "remote", buttons=["Power", "Mute", "Input", "Vol +", "Vol -", "Home"]),
+    _d("TV", "Living Room", "tv", buttons=["Input", "Vol -", "Vol +", "Mute", "Home"]),
+    _d("Receiver", "Living Room", "tv", buttons=["Input", "Vol -", "Vol +", "Mute"]),
+    _d("Window AC", "Living Room", "ac", start={"on": False, "target": 72, "mode": "cool"}),
+    _d("Living Room Speaker", "Living Room", "speaker", start={"volume": 35, "group": "a"}),
+    _d("Living Room Mic", "Living Room", "mic"),
     _d("Living Room Cam", "Living Room", "camera", picture="living"),
+    _d("Thermostat", "Hallway", "climate"),
+    _d("Smoke Ear", "Hallway", "smoke"),
     _d("Desk Lamp", "Desk", "light", color=True, start={"on": True, "brightness": 85, "kelvin": 4300}),
     _d("Monitor Glow", "Desk", "light", color=True, start={"on": True, "brightness": 40, "rgb": "#3f7bff"}),
     _d("Desk Fan", "Desk", "plug", watts=23.5, start={"on": False}),
+    _d("Desk Speaker", "Desk", "speaker", start={"volume": 20, "group": "b"}),
     _d("Glass Orb", "Desk", "orb"),
     _d("Bench Light", "Workshop", "light", start={"on": True, "brightness": 100, "kelvin": 5000}),
     _d("Soldering Station", "Workshop", "plug", watts=61.0, start={"on": False}),
-    _d("Air Conditioner", "Workshop", "remote", buttons=["Power", "Cooler", "Warmer", "Fan"]),
+    _d("Workshop Speaker", "Workshop", "speaker", start={"volume": 45, "group": "c"}),
+    _d("Ceiling Fan", "Workshop", "remote", buttons=["Power", "Faster", "Slower", "Light"]),
     _d("3D Printer", "Workshop", "printer", picture="printer"),
-    _d("Workshop Cam", "Workshop", "camera", picture="shop", ptz=True),
+    _d("Lab Gimbal", "Workshop", "camera", picture="shop", ptz=True),
     _d("Porch Light", "Front Porch", "light", start={"on": True, "brightness": 55, "kelvin": 2700}),
     _d("String Lights", "Front Porch", "plug", watts=9.8, start={"on": True}),
     _d("Front Door Cam", "Front Porch", "camera", picture="porch"),
     _d("Driveway Cam", "Outside", "camera", picture="drive"),
     _d("Back Yard Cam", "Outside", "camera", picture="yard"),
     _d("Kitchen Cam", "Kitchen", "camera", picture="kitchen"),
-]}
+], "modes": {"fire": {"cut": ["soldering-station", "desk-fan"]}}}
 MORE = [_d("Hallway Lamp", "Hallway", "light", color=True), _d("Coffee Maker", "Kitchen", "plug", watts=900.0)]       # what Setup "finds"
+
+
+def heard():
+    """What Learn hears in the demo: a made-up button."""
+    time.sleep(1.6)
+    return "nec 0x%02X 0x%02X" % (random.randrange(1, 255), random.randrange(1, 255))
 
 
 class Demo(Adapter):
@@ -53,13 +67,14 @@ class Demo(Adapter):
         for i, d in self.devices.items():
             self.states[i] = {"online": True, "error": "", **self.first(d), **(d.get("start") or {})}
             if d["kind"] == "camera":
-                self.states[i].update(rec=True, **({"pan": 0, "tilt": 0, "zoom": 1, "asleep": False, "home": [0, 0, 1]} if d.get("ptz") else {}))
+                self.states[i].update(rec=True, **({"pan": 0, "tilt": 0, "zoom": 1, "home": [0, 0, 1]} if d.get("ptz") else {}), asleep=False)
             self.settle(i)
 
     @staticmethod
     def first(d):
         return {"light": {"on": False, "brightness": 80, "kelvin": 3000, "rgb": None}, "plug": {"on": False},
-                "climate": {"temp": 68.0, "target": 70, "mode": "heat"}, "remote": {"last": None}, "orb": {"face": "sun", "dim": False},
+                "climate": {"temp": 68.0, "target": 70, "mode": "heat"}, "remote": {"last": None}, "tv": {"on": False, "last": None}, "ac": {"on": False, "target": 72, "mode": "cool"},
+                "speaker": {"volume": 30, "mute": False, "group": d.get("name"), "playing": True}, "mic": {"on": True}, "smoke": {"listening": True, "alarm": False}, "orb": {"face": "sun", "dim": False},
                 "printer": {"stage": "Printing", "job": JOB, "layers": LAYERS, "nozzle": 428, "bed": 131}}.get(d["kind"], {})
 
     def settle(self, i):
@@ -95,11 +110,13 @@ class Demo(Adapter):
         d = self.devices[i]
         return {"light": {"power": True, "brightness": [1, 100], **(COLOR if d.get("color") else WHITE)}, "plug": {"power": True},
                 "climate": {"target": [50, 90], "modes": ["off", "heat", "cool", "auto"]}, "remote": {"buttons": d.get("buttons", ["Power"])},
-                "orb": {"faces": FACES, "dim": True}}.get(d["kind"], {"picture": True, **({"ptz": PTZ} if d.get("ptz") else {})})
+                "orb": {"faces": FACES, "dim": True}, "tv": {"power": True, "fix": True, "buttons": d.get("buttons", ["Input", "Vol -", "Vol +", "Mute"])},
+                "ac": {"power": True, "fix": True, "target": [60, 86], "modes": ["cool", "fan", "heat"]}, "speaker": {"volume": [0, 100], "mute": True, "sync": True}, "mic": {"power": True},
+                "smoke": {}, "camera": {"picture": True, "sleep": True, **({"ptz": PTZ} if d.get("ptz") else {})}}.get(d["kind"], {"picture": True, **({"ptz": PTZ} if d.get("ptz") else {})})
 
     def command(self, i, action, value):
         with self.lock:
-            s = self.states[i]
+            s, d = self.states[i], self.devices[i]
             if action == "power":
                 s["on"] = value
             elif action == "brightness":
@@ -110,6 +127,14 @@ class Demo(Adapter):
                 s.update(on=True, rgb=value, kelvin=None)
             elif action == "press":
                 s["last"] = value
+            elif action in ("target", "mode") and d["kind"] == "ac" and not s["on"]:
+                raise DeviceError("it is off, turn it on first")
+            elif action == "fix":
+                s.update(value)
+            elif action == "sync":
+                for x, y in self.devices.items():
+                    if value and y["kind"] == "speaker":
+                        self.states[x]["group"] = s["group"]
             elif action == "sleep":
                 s.update(asleep=value, rec=not value)
             elif action in ("look", "gimbal"):
@@ -140,7 +165,7 @@ class Demo(Adapter):
 
     @classmethod
     def wrong(cls, d):
-        return "" if cls.first({"kind": d.get("kind")}) or d.get("kind") == "camera" else "kind is light, plug, climate, remote, orb, printer or camera"
+        return "" if cls.first({"kind": d.get("kind")}) or d.get("kind") == "camera" else "kind is one of " + ", ".join(KINDS)
 
     @classmethod
     def find(cls, options, address=""):

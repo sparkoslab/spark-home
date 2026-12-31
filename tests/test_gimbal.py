@@ -9,7 +9,7 @@ from spark_home.adapters.local_http import LocalHttp
 from .pretend import JPEG, Web
 from .test_adapters import begin, until
 
-CAM = "workshop-cam"
+CAM = "lab-gimbal"
 
 
 class Gimbal(unittest.TestCase):
@@ -27,7 +27,7 @@ class Gimbal(unittest.TestCase):
                               ("look", {"pan": "5"}), ("look", {"pan": float("nan")}), ("look", {"pan": 1, "asleep": False}), ("gimbal", "spin"), ("gimbal", ["home"]), ("sleep", 1), ("sleep", None)):
             with self.assertRaises(BadCommand, msg=str((action, value))):
                 clean(can, action, value)
-        for action, value in (("look", {"pan": 1}), ("gimbal", "home"), ("sleep", True)):
+        for action, value in (("look", {"pan": 1}), ("gimbal", "home")):
             with self.assertRaises(BadCommand, msg="a camera that doesn't turn"):
                 clean(self.a.can("living-room-cam"), action, value)
 

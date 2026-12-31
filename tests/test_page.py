@@ -26,13 +26,13 @@ class Page(unittest.TestCase):
 
     def open(self, demo=True, folder=None, **kw):
         start(self, demo=demo, folder=folder)
-        self.url, self.bad, self.away = "http://localhost:%d" % self.port, [], []
+        url, bad, away = self.url, self.bad, self.away = "http://localhost:%d" % self.port, [], []      # an older page that is still open keeps its own
         ctx = self.browser.new_context(**{"viewport": {"width": 1440, "height": 900}, **kw})
         self.addCleanup(ctx.close)
         page = ctx.new_page()
-        page.on("pageerror", lambda e: self.bad.append(str(e)))
-        page.on("console", lambda m: self.bad.append(m.text) if m.type == "error" else None)
-        page.on("request", lambda r: self.away.append(r.url) if r.url.startswith("http") and not r.url.startswith(self.url) else None)
+        page.on("pageerror", lambda e: bad.append(str(e)))
+        page.on("console", lambda m: bad.append(m.text) if m.type == "error" else None)
+        page.on("request", lambda r: away.append(r.url) if r.url.startswith("http") and not r.url.startswith(url) else None)
         page.goto(self.url)
         page.wait_for_selector(".pane, [data-k=setup]")
         return page
@@ -61,13 +61,17 @@ class Page(unittest.TestCase):
         p.click("[data-id=floor-lamp][data-white='1']")
         p.fill("[data-s=floor-lamp-kelvin]", "5000")
         self.until(lambda: self.state("floor-lamp")["kelvin"] == 5000 and self.state("floor-lamp")["rgb"] is None, "white")
+        p.click("[data-id=tv][data-v=Mute]")
+        self.until(lambda: self.state("tv")["last"] == "Mute", "TV button")
+        p.click("[data-tab=Hallway]")
         for _ in range(4):
             p.click("[data-step='1']")                       # quicker than the answers come back
         self.until(lambda: self.state("thermostat")["target"] == 74, "thermostat")
         p.click("[data-id=thermostat][data-v=cool]")
         self.until(lambda: self.state("thermostat")["mode"] == "cool", "mode")
-        p.click("[data-id=tv][data-v=Mute]")
-        p.wait_for_selector("text=Sent Mute")
+        p.click("[data-tab=Workshop]")
+        p.click("[data-id=ceiling-fan][data-v=Faster]")
+        p.wait_for_selector("text=Sent Faster")
         p.click("[data-tab=Desk]")
         p.click("[data-id=glass-orb][data-v=earth]")
         p.click("[data-id=glass-orb][data-do=dim]")
@@ -106,16 +110,16 @@ class Page(unittest.TestCase):
             p = self.page = self.open(folder=folder)
             order = lambda: [x["ref"] or x["type"] for x in self.home.view()["panes"]]      # noqa: E731
             size = lambda: [(x["w"], x["h"]) for x in self.home.view()["panes"] if x["type"] == "clock"][0]      # noqa: E731
-            self.assertEqual(order()[0], "clock")
+            self.assertEqual(order()[:2], ["modes", "clock"])
             p.click("#arrange")
-            a, b = p.locator("[data-name=Clock]").bounding_box(), p.locator("[data-name=TV]").bounding_box()
+            a, b = p.locator("[data-name=Clock]").bounding_box(), p.locator("[data-name='Window AC']").bounding_box()
             p.mouse.move(a["x"] + 60, a["y"] + 60)
             p.mouse.down()
             p.mouse.move(b["x"] + 80, b["y"] + 80, steps=12)
             p.wait_for_timeout(200)
             p.mouse.move(b["x"] + 84, b["y"] + 84)
             p.mouse.up()
-            self.until(lambda: self.home.panes and order()[0] != "clock", "moved")
+            self.until(lambda: self.home.panes and order()[1] != "clock", "moved")
             p.locator("[data-name=Clock] .size").scroll_into_view_if_needed()
             c = p.locator("[data-name=Clock] .size").bounding_box()
             p.mouse.move(c["x"] + 30, c["y"] + 30)
@@ -129,8 +133,8 @@ class Page(unittest.TestCase):
             was = order()
             p.keyboard.press("ArrowLeft")
             self.until(lambda: order().index("clock") == was.index("clock") - 1, "keyboard move")
-            p.click("[data-name=TV] .x")
-            self.until(lambda: "tv" not in order(), "taken off")
+            p.click("[data-name='Window AC'] .x")
+            self.until(lambda: "window-ac" not in order(), "taken off")
             p.click("[data-more]")
             p.click("dialog [data-ref=Workshop]")
             self.until(lambda: order()[-1] == "Workshop", "added")
@@ -143,7 +147,7 @@ class Page(unittest.TestCase):
             self.assertEqual(order(), kept)
             q.click("#arrange")
             q.click("[data-start]")
-            self.until(lambda: order()[0] == "clock" and "tv" in order(), "start over")
+            self.until(lambda: order()[1] == "clock" and "window-ac" in order(), "start over")
             self.clean()
 
     def test_setup_demo(self):
@@ -193,7 +197,7 @@ class Page(unittest.TestCase):
 
     def test_phone(self):
         p = self.page = self.open(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-        for tab in ("", "Living Room", "Desk", "Workshop", "Front Porch"):
+        for tab in ("", "Living Room", "Hallway", "Desk", "Workshop", "Front Porch", "*assist"):
             p.tap("[data-tab='%s']" % tab)
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 390, tab)
         p.tap("#setup")

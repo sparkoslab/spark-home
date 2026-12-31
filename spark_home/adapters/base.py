@@ -5,10 +5,15 @@ The rest of the app only sees these methods. State is a small dict per device, a
     light     power, brightness [low, high], kelvin [low, high], color
     plug      power                                   state may add watts
     climate   target [low, high] in F, modes [...]    state adds temp
+    ac        power, target, modes, fix               an air conditioner that can't answer: state is what was sent last
+    tv        power, buttons, fix                     the same for a TV or a receiver
     remote    buttons ["Power", ...]                  one way: nothing comes back
+    speaker   volume [low, high], mute, sync          state adds group, playing. sync puts every speaker of this adapter in one group
+    mic       power                                   a microphone that listens for your voice
+    smoke     nothing                                 listens for the smoke alarm's beep. state: listening, alarm. No mode ever switches it off
     orb       faces [...], dim
     printer   picture                                 state: job, percent, minutes, layer, layers, nozzle, bed, stage
-    camera    picture                                 state: rec, true only while something really records
+    camera    picture, sleep                          state: rec, true only while something really records; asleep
               ptz {zoom [low, high]}                  look, gimbal, sleep; state: pan, tilt, zoom, asleep. "window" in ptz means the
                                                       picture is the whole scene and the page shows the part the camera looks at
 """
@@ -18,7 +23,7 @@ import threading
 
 from ..safe import DeviceError
 
-KINDS = ("light", "plug", "climate", "remote", "orb", "printer", "camera")
+KINDS = ("light", "plug", "climate", "ac", "tv", "remote", "speaker", "mic", "smoke", "orb", "printer", "camera")
 
 
 class BadCommand(ValueError):
@@ -28,6 +33,8 @@ class BadCommand(ValueError):
 class Adapter:
     NAME = ""                                                # the word used in home.yaml
     LABEL = ""                                               # what a person calls it
+    BY_ADDRESS = False                                       # True: find() can look at an address a person typed
+    folder = None                                            # the settings folder, set before start(), for an adapter that must remember something
 
     def __init__(self, devices, options, changed):
         """devices: this adapter's entries from home.yaml. options: the whole file. changed(): call it whenever a state is new."""
@@ -102,20 +109,29 @@ def look(can, value):
     return {k: round(v, 2) for k, v in value.items()}
 
 
+def fix(can, value):
+    """What a device that can't answer shows right now, told by a person. Nothing is sent."""
+    if not isinstance(value, dict) or not value or not set(value) <= {"on", "target", "mode"}:
+        raise BadCommand("fix what?")
+    return {k: clean(can, {"on": "power"}.get(k, k), v) for k, v in value.items()}
+
+
 def clean(can, action, value):
     """The one check every command passes, whatever sent it. Returns the tidied value."""
+    if action == "fix" and can.get("fix"):
+        return fix(can, value)
     if action == "look" and can.get("ptz"):
         return look(can, value)
     if action == "gimbal" and can.get("ptz"):
         if value not in ("home", "set home"):
             raise BadCommand("choose one of: home, set home")
         return value
-    if action in ("power", "dim") and can.get(action) or action == "sleep" and can.get("ptz"):
+    if action in ("power", "dim", "mute", "sync") and can.get(action) or action == "sleep" and (can.get("sleep") or can.get("ptz")):
         if not isinstance(value, bool):
             raise BadCommand("on or off?")
         return value
-    if action in ("brightness", "kelvin", "target") and can.get(action):
-        return whole(value, *can[action], {"brightness": "brightness", "kelvin": "color temperature", "target": "the temperature"}[action])
+    if action in ("brightness", "kelvin", "target", "volume") and can.get(action):
+        return whole(value, *can[action], {"kelvin": "color temperature", "target": "the temperature"}.get(action, action))
     if action == "color" and can.get("color"):
         if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
             raise BadCommand("a color looks like #ff8800")

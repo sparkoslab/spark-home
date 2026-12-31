@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spark-home"
-description = "Every light, plug, thermostat, camera and printer on one page, from your own computer"
+description = "Every light, plug, camera, remote and speaker on one page, from your own computer"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -13,9 +13,11 @@ dependencies = []
 
 [project.optional-dependencies]
 kasa = ["python-kasa>=0.10"]
+tpap = ["cryptography"]
 
 [project.scripts]
 spark-home = "spark_home.__main__:main"
+spark-home-mcp = "spark_home.mcp:main"
 
 [tool.setuptools]
 packages = ["spark_home", "spark_home.adapters"]

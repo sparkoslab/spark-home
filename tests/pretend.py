@@ -1,4 +1,6 @@
 """Pretend devices for the tests: small servers on this computer that answer like the real thing."""
+import base64
+import hashlib
 import json
 import socket
 import struct
@@ -17,9 +19,10 @@ class Web:
         class H(BaseHTTPRequestHandler):
             def reply(self):
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-                seen.append((self.command, self.path, json.loads(body or b"null"), dict(self.headers)))
+                body = json.loads(body or b"null") if "json" in self.headers.get("Content-Type", "json") else body.decode("latin-1")
+                seen.append((self.command, self.path, body, dict(self.headers)))
                 got = answers.get((self.command, self.path), 404)
-                got = got(json.loads(body or b"null")) if callable(got) else got
+                got = got(body) if callable(got) else got
                 code, out = (got, b"{}") if isinstance(got, int) else (200, got if isinstance(got, bytes) else json.dumps(got).encode())
                 self.send_response(code)
                 if code == 302:
@@ -130,3 +133,102 @@ class KasaDevice:
                     return
                 out = self.answer(json.loads(scramble(f.read(struct.unpack(">I", n)[0]), back=True)))
                 c.sendall(struct.pack(">I", len(out)) + out)
+
+
+class MatterServer:
+    """A local Matter server with one plug: greets first, sends news in between, then answers. Checks that the client masks its frames."""
+
+    def __init__(self, test, on=False):
+        self.on, self.orders, self.srv = on, [], socket.create_server(("127.0.0.1", 0))
+        self.url = "ws://127.0.0.1:%d/ws" % self.srv.getsockname()[1]
+        test.addCleanup(self.srv.close)
+        threading.Thread(target=self.take, daemon=True).start()
+
+    def take(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.talk, args=(c,), daemon=True).start()
+
+    @staticmethod
+    def out(c, j):
+        b = json.dumps(j).encode()
+        c.sendall(b"\x81" + (bytes([len(b)]) if len(b) < 126 else b"\x7e" + struct.pack(">H", len(b))) + b)
+
+    def talk(self, c):
+        with c, c.makefile("rb") as f:
+            head = {}
+            f.readline()
+            for line in iter(f.readline, b"\r\n"):
+                if not line:
+                    return
+                k, _, v = line.decode().partition(":")
+                head[k.lower()] = v.strip()
+            proof = base64.b64encode(hashlib.sha1((head["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+            c.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" % proof).encode())
+            self.out(c, {"fabric_id": 1, "schema_version": 11})
+            a, b = f.read(2)
+            assert a == 0x81 and b & 128, "one masked text frame"
+            n = struct.unpack(">H", f.read(2))[0] if b & 127 == 126 else b & 127
+            mask, data = f.read(4), f.read(n)
+            j = json.loads(bytes(x ^ mask[i % 4] for i, x in enumerate(data)))
+            c.sendall(b"\x89\x02hi")                          # a ping, which wants a pong
+            self.out(c, {"event": "attribute_updated", "data": [4, "1/6/0", self.on]})
+            self.out(c, {"message_id": j["message_id"], **self.answer(j["command"], j["args"])})
+            f.read(1)
+
+    def answer(self, command, args):
+        if args.get("node_id", 4) != 4:
+            return {"error_code": 5, "details": "Node 9 does not exist"}
+        if command == "get_nodes":
+            return {"result": [{"node_id": 4, "attributes": {"0/40/5": "Bedroom Plug", "0/29/0": [{"0": 22, "1": 1}], "1/29/0": [{"0": 0x010A, "1": 1}], "1/6/0": self.on, "2/6/0": False, "2/29/0": [{"0": 0x0100}]}}]}
+        if command == "read_attribute":
+            return {"result": {args["attribute_path"]: self.on}}
+        self.orders.append(args)
+        self.on = args["command_name"] == "On"
+        return {"result": None}
+
+
+class TpapPlug:
+    """A plug that only speaks TPAP: the device's side of SPAKE2+ and AES-128-CCM."""
+
+    def __init__(self, test, mac="02-00-00-00-00-01", secret=None):
+        from cryptography.hazmat.primitives.ciphers.aead import AESCCM
+        from spark_home import plugs as t
+        self.t, self.ccm, self.mac, self.on, self.tries, self.proofs = t, AESCCM, mac, False, 0, 0
+        self.secret = secret or t.shaped(t.passcode(t.plain(mac)), None)
+        self.answers = {("POST", "/"): self.login}
+        self.web = Web(test, self.answers)
+        self.port = self.web.port
+
+    def login(self, body):
+        t, p, b = self.t, body["params"], base64.b64decode
+        ok = lambda r: {"error_code": 0, "result": r}      # noqa: E731
+        if p["sub_method"] == "discover":
+            return ok({"mac": self.mac, "tpap": {"pake": [0]}})
+        M, N_ = (t.point(bytes.fromhex(x)) for x in (t.M_POINT, t.N_POINT))
+        if p["sub_method"] == "pake_register":
+            self.tries += 1
+            salt, rnd, self.y = bytes(range(16)), bytes(32), 0x1234567890ABCDEF
+            self.w0, w1 = t.halves(self.secret, salt, 1000)
+            self.L, self.hello = t.mul(w1, t.G), b(p["user_random"]) + rnd
+            self.share = t.add(t.mul(self.y, t.G), t.mul(self.w0, N_))
+            return ok({"iterations": 1000, "cipher_suites": 1, "encryption": "aes_128_ccm", "dev_salt": t.b64(salt), "dev_random": t.b64(rnd), "dev_share": t.b64(t.packed(self.share))})
+        X, back = t.point(b(p["user_share"])), t.mul(self.w0, M)
+        d = t.add(X, (back[0], t.P - back[1]))
+        ours, theirs, key = t.agreed(self.w0, X, self.share, t.mul(self.y, d), t.mul(self.y, self.L), self.hello)
+        self.proofs += 1
+        if b(p["user_confirm"]) != ours:
+            return {"error_code": -2202, "error_info": {"failedAttempts": 1, "remainAttempts": 14}}
+        self.aes, self.nonce = self.ccm(t.hkdf(key, b"tp-kdf-salt-aes128-key", b"tp-kdf-info-aes128-key", 16)), t.hkdf(key, b"tp-kdf-salt-aes128-iv", b"tp-kdf-info-aes128-iv", 12)[:8]
+        self.answers[("POST", "/stok=abc/ds")] = self.order
+        return ok({"dev_confirm": t.b64(theirs), "stok": "abc", "start_seq": 7})
+
+    def order(self, raw):
+        raw = raw.encode("latin-1")
+        j = json.loads(self.aes.decrypt(self.nonce + raw[:4], raw[4:], None))
+        if j["method"] == "set_device_info":
+            self.on = j["params"]["device_on"]
+        return raw[:4] + self.aes.encrypt(self.nonce + raw[:4], json.dumps({"error_code": 0, "result": {"device_on": self.on}}).encode(), None)

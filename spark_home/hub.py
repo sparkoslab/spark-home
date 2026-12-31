@@ -3,10 +3,12 @@ import json
 import threading
 from pathlib import Path
 
-from . import __version__, config, layout
+from . import __version__, config, ir, layout, safe
 from .adapters import all_adapters
 from .adapters.base import BadCommand, clean
-from .adapters.demo import HOME
+from .adapters.demo import HOME, heard
+from .assist import Assist
+from .modes import NAMES, Modes
 from .safe import DeviceError
 from .web import Error
 
@@ -26,12 +28,15 @@ class Home:
         self.live = False
         self.use(conf)
         self.panes = layout.load(self.layout_file)
+        self.modes, self.assist = Modes(self), Assist(self.folder / "assist.db", self.changed, demo)
 
     def begin(self):
         """Start talking to the devices. Not before the port is ours, so a second copy never touches them."""
         self.live = True
         for a in self.running.values():
             a.start()
+        self.modes.begin()
+        self.assist.begin()
 
     def changed(self):
         with self.news:
@@ -45,12 +50,15 @@ class Home:
             a.stop()
         for name in {d["adapter"] for d in conf["devices"]}:
             new[name] = self.adapters[name]([d for d in conf["devices"] if d["adapter"] == name], conf, self.changed)
+            new[name].folder = self.folder
             if self.live:
                 new[name].start()
         self.running = new
         self.changed()
 
     def stop(self):
+        self.modes.stop()
+        self.assist.stop()
         for a in self.running.values():
             a.stop()
 
@@ -66,9 +74,10 @@ class Home:
         for d in self.conf["devices"]:
             a = running.get(d["adapter"])
             if a and d["id"] in a.devices:
-                devices.append({"id": d["id"], "name": d["name"], "room": d["room"], "kind": a.kind(d["id"]), "can": a.can(d["id"]), "state": a.state(d["id"])})
+                devices.append({"id": d["id"], "name": d["name"], "room": d["room"], "kind": a.kind(d["id"]), "can": a.can(d["id"]), "state": a.state(d["id"]), **({"plug": d["plug"]} if d.get("plug") else {})})
         return {"app": __version__, "rev": self.rev, "demo": self.demo, "home": self.conf["home"], "rooms": list(dict.fromkeys(d["room"] for d in devices)),
-                "devices": devices, "panes": self.panes if self.panes is not None else layout.default(devices), "arranged": self.panes is not None}
+                "devices": devices, "panes": self.panes if self.panes is not None else layout.default(devices), "arranged": self.panes is not None,
+                "modes": self.modes.view(), "assist": self.assist.view()}
 
     def events(self, r):
         """The same view again each time something changes, for as long as the page is open."""
@@ -90,7 +99,10 @@ class Home:
     def command(self, r):
         a, id, action = self.of(r.body.get("id")), r.body.get("id"), r.body.get("do")
         try:
-            a.command(id, action, clean(a.can(id), action, r.body.get("value")))
+            value = clean(a.can(id), action, r.body.get("value"))
+            if self.modes.private() and (action, value) in (("sleep", False), ("power", True)) and id in dict(self.modes.plan("privacy")):
+                raise BadCommand("privacy mode is on, end it first")
+            a.command(id, action, value)
         except BadCommand as e:
             raise Error(400, str(e)) from None
         except DeviceError as e:
@@ -99,11 +111,24 @@ class Home:
 
     def picture(self, r):
         id = r.arg("id")
+        a = self.of(id)
+        if self.modes.private() and a.kind(id) == "camera":
+            raise Error(503, "privacy mode is on")
         try:
-            got = self.of(id).picture(id)
+            got = a.picture(id)
         except DeviceError as e:
             raise Error(503, str(e)) from None
         return got, "image/png" if got[:4] == b"\x89PNG" else "image/jpeg"
+
+    def mode(self, r):
+        name, on = r.body.get("name"), r.body.get("on")
+        if name not in NAMES or not isinstance(on, bool):
+            raise Error(400, "which mode, on or off?")
+        try:
+            failed = self.modes.start(name) if on else self.modes.end(name)
+        except BadCommand as e:
+            raise Error(400, str(e)) from None
+        return {"failed": failed, "modes": self.modes.view()}
 
     def arrange(self, r):
         try:
@@ -124,14 +149,15 @@ class Home:
 
     def find(self, r):
         name, address = r.body.get("adapter"), r.body.get("address") or ""
-        if name not in self.adapters or not isinstance(address, str):
+        if name not in self.adapters and name != "address" or not isinstance(address, str):
             raise Error(400, "search for what?")
         try:
-            found = self.adapters[name].find(self.conf, address.strip())
+            many = [a for a in self.adapters.values() if a.BY_ADDRESS] if name == "address" else [self.adapters[name]]
+            found = [f for a in many for f in a.find(self.conf, address.strip())]
         except DeviceError as e:
             raise Error(502, str(e)) from None
         same = lambda a, b: a.get("adapter") == b.get("adapter") and any(a.get(k) and [a.get(x) for x in ks] == [b.get(x) for x in ks]                  # noqa: E731
-                                                                         for k, ks in (("mac", ("mac",)), ("host", ("host",)), ("url", ("url", "camera"))))
+                                                                         for k, ks in (("mac", ("mac",)), ("host", ("host",)), ("url", ("url", "camera", "client", "node", "endpoint", "switch"))))
         return {"found": [{**f, "added": any(same(f, d) for d in self.conf["devices"])} for f in found]}
 
     def save(self, conf):
@@ -160,15 +186,47 @@ class Home:
         """A new name or room, or remove: true. The file before the change stays as home.yaml.bak."""
         self.of(r.body.get("id"))
         with self.saving:
-            devices = []
+            devices, modes = [], self.conf.get("modes") or {}
             for d in self.conf["devices"]:
                 if d["id"] == r.body["id"]:
+                    modes = {m: {k: [d["id"] if x == d["name"] else x for x in v if r.body.get("remove") is not True or x not in (d["id"], d["name"])] if isinstance(v, list) else v
+                                 for k, v in (c or {}).items()} for m, c in modes.items()}      # a mode must not ask for a device that is gone or has a new name
                     if r.body.get("remove") is True:
                         continue
-                    d = {**d, **{k: r.body[k] for k in ("name", "room") if isinstance(r.body.get(k), str) and r.body[k].strip()}}
+                    d = {**d, **{k: r.body[k] for k in ("name", "room") if isinstance(r.body.get(k), str) and r.body[k].strip()},
+                         **({"plug": r.body["plug"]} if isinstance(r.body.get("plug"), str) else {})}
                 devices.append(d)
-            self.save({**self.conf, "devices": devices})
+            self.save({**self.conf, "devices": devices, "modes": modes})
         return self.setup()
+
+    def choose(self, r):
+        """What a mode works on: {"theater": {"room": "Den"}, "fire": {"cut": ["heater"]}, "away": {"plugs": []}}, any of them."""
+        new = r.body.get("modes")
+        if not isinstance(new, dict) or not all(isinstance(v, dict) for v in new.values()):
+            raise Error(400, "choose what?")
+        with self.saving:
+            now = self.conf.get("modes") or {}
+            self.save({**self.conf, "modes": {**now, **{k: {**(now.get(k) or {}), **v} for k, v in new.items()}}})
+        return self.setup()
+
+    # ---- infrared: learn a button, try a code ----
+    def infrared(self, r):
+        blaster, code, what = r.body.get("blaster") or "", r.body.get("code"), r.body.get("do")
+        if not isinstance(blaster, str) or what not in ("learn", "try"):
+            raise Error(400, "learn or try?")
+        if self.demo:
+            return {"code": heard()} if what == "learn" else {}
+        how = {"allow_internet": self.conf.get("allow_internet") is True}
+        try:
+            if what == "learn":
+                safe.split(blaster)
+                return {"code": ir.learn(blaster, **how)}
+            ir.send(blaster, code, **how)
+            return {}
+        except ir.CodeError as e:
+            raise Error(400, str(e)) from None
+        except DeviceError as e:
+            raise Error(502, str(e)) from None
 
     def sign_in(self, r):
         user, password = r.body.get("username"), r.body.get("password")
