@@ -32,7 +32,7 @@ def start(test, demo=True, lan=False, folder=None):
         folder = tmp.name
     home = Home(Path(folder), demo)
     site = build(home)
-    srv = web.start(site, argparse.Namespace(port=0, lan=lan, host_name=[]), folder)
+    srv = web.start(site, argparse.Namespace(port=0, lan=lan, demo=False, host_name=[]), folder)
     home.begin()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     test.addCleanup(srv.server_close)
@@ -179,8 +179,16 @@ class Starting(unittest.TestCase):
                 port = s.getsockname()[1]
                 r = self.run_it("--demo", "--port", str(port))
             self.assertEqual(r.returncode, 1)
-            self.assertRegex(r.stderr, r"^Port %d is already in use.*--port \d+\n$" % port)
+            self.assertRegex(r.stderr, r"^Port %d is already in use.*spark_home --demo --port \d+\n$" % port)
             self.assertNotIn("Traceback", r.stderr)
+
+    @unittest.skipIf(os.name == "nt" or not os.getuid(), "an administrator can write anywhere")
+    def test_a_folder_that_cannot_be_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.chmod(d, 0o500)
+            r = subprocess.run([sys.executable, "-m", "spark_home", "--folder", d + "/new", "--port", "0"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, r.stdout, len(r.stderr.splitlines())), (1, "", 1), r.stderr)
+        self.assertIn("--folder", r.stderr)
 
     def test_impossible_port(self):
         r = self.run_it("--demo", "--port", "99999")

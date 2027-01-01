@@ -8,7 +8,7 @@ No account with us. It talks only to your devices: internet addresses are refuse
 
 ## Try it in three commands
 
-You need Python 3.9 or newer. Nothing else, and no devices.
+You need Python 3.9 or newer, and git. Nothing else, and no devices.
 
 ```bash
 git clone https://github.com/sparkoslab/spark-home
@@ -17,6 +17,8 @@ python3 -m spark_home --demo
 ```
 
 Open <http://localhost:8335>. The home is made up: its lights remember, the room warms up, the print moves along. If that port is taken, add `--port 18335`.
+
+> **Tried:** the demo, on a Mac (Python 3.9) and in a bare Linux container (Python 3.14), clicked through in Chromium and in WebKit, the engine Safari uses. **Not proven yet:** a real bulb, plug, speaker or infrared blaster, a real phone, Windows.
 
 ## What it does
 
@@ -137,7 +139,8 @@ It gets the same checks as a tap on the page, and never camera pictures, address
 | Infrared, ESPHome and Matter plugs, Snapcast, bridges | Pretend devices only, written after the official docs and source. **No real blaster, plug or speaker tried with this app yet**, and the ESPHome file has not been compiled |
 | Tapo and Kasa plugs with TPAP | A pretend plug that does the real encryption. Not tried on a real one with this app |
 | House modes, Assist, MCP | Demo home and pretend devices |
-| A real phone, Safari, Windows, Linux | Not tried yet |
+| Linux | The demo, in a bare container |
+| A real phone, Safari itself, Windows | Not tried yet |
 
 ```bash
 python3 -m unittest

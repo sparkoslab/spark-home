@@ -31,7 +31,8 @@ def next_time(at, days, now):
 class Assist:
     def __init__(self, path, changed, demo=False):
         self.path, self.changed, self.lock, self.stopped, self.wake = path, changed, threading.RLock(), threading.Event(), threading.Event()
-        path.parent.mkdir(parents=True, exist_ok=True)
+        if not demo:
+            path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(":memory:" if demo else str(path), check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SHAPE)

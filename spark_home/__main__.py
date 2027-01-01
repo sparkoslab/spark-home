@@ -52,6 +52,8 @@ def main(argv=None):
         home = Home(folder, args.demo)
     except ConfigError as e:
         raise SystemExit("There is a mistake in home.yaml. %s" % e) from None
+    except OSError as e:
+        raise SystemExit("Can't use %s (%s). Pick another folder with --folder" % (e.filename or folder, e.strerror or e)) from None
     if args.find:
         home.stop()
         return list_devices(home)
