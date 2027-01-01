@@ -1,10 +1,12 @@
 # Spark Home
 
-Every light, plug, camera, speaker and old remote in your house in one app, from your own computer. No account and no cloud.
+Every light, plug, camera, speaker and old remote in your house in one app, on your own computer.
+
+No account with us. It talks only to your devices: internet addresses are refused, unless you allow them yourself.
 
 ![Spark Home, the demo home](docs/dashboard.jpg)
 
-## Try it in ten seconds
+## Try it in three commands
 
 You need Python 3.9 or newer. Nothing else, and no devices.
 
@@ -137,8 +139,6 @@ It gets the same checks as a tap on the page, and never camera pictures, address
 | House modes, Assist, MCP | Demo home and pretend devices |
 | A real phone, Safari, Windows, Linux | Not tried yet |
 
-If yours does something odd, open an issue, and leave your keys and addresses out of it.
-
 ```bash
 python3 -m unittest
 ```
@@ -148,6 +148,21 @@ The browser tests need `playwright` with its Chromium, and the Kasa ones need `p
 ## Add a kind of device
 
 One file in `spark_home/adapters/`, or a small program in any language: [docs/ADAPTERS.md](docs/ADAPTERS.md).
+
+## Part of Spark OS
+
+It works alone, and with the other [Spark OS Lab](https://sparkoslab.github.io) apps: `spark-os install home`.
+
+| | |
+|---|---|
+| **Start here** | [Spark OS](https://github.com/sparkoslab/spark-os): one command and one page for everything below |
+| **Home** | [Home](https://github.com/sparkoslab/spark-home) lights, plugs, climate · [Cams](https://github.com/sparkoslab/spark-security-cams) every camera on one page · [Eye](https://github.com/sparkoslab/sparks-eye) weather, earthquakes and aircraft on one map · [VPN](https://github.com/sparkoslab/spark-vpn) a private way into your home |
+| **AI** | [Voice](https://github.com/sparkoslab/spark-voice) talk to your own model · [Cortex](https://github.com/sparkoslab/spark-cortex) one memory for every model · [Room](https://github.com/sparkoslab/spark-room) agents that settle objections before they act · [Switch](https://github.com/sparkoslab/spark-switch) one address for all your models |
+| **Every day** | [Orders](https://github.com/sparkoslab/spark-orders) deliveries from your own mailbox · [GPS](https://github.com/sparkoslab/spark-gps) maps and directions that work offline · [Auto](https://github.com/sparkoslab/spark-auto) your car in 3D · [Stream](https://github.com/sparkoslab/spark-stream) your own films and music · [Remote](https://github.com/sparkoslab/spark-remote) your phone as a trackpad |
+| **3D printing** | [Printer](https://github.com/sparkoslab/spark-printer) watch and steer a Bambu Lab printer · [Glow](https://github.com/sparkoslab/spark-gridfinity-glow) drawers that light up · [Labels](https://github.com/sparkoslab/spark-labels) two-color drawer labels · [AMS Stacker](https://github.com/sparkoslab/spark-ams-stacker) two AMS units over a P2S |
+| **Build it** | [Glass Orb V1](https://github.com/sparkoslab/spark-orb-v1) a glass orb for your desk · [Dual Rack](https://github.com/sparkoslab/spark-dual-rack) a tower for two small AI computers |
+
+Found it useful? A star helps other people find it. Something broken? [Open an issue](https://github.com/sparkoslab/spark-home/issues), and leave your keys and addresses out of it.
 
 ## License
 
