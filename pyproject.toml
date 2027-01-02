@@ -7,7 +7,7 @@ name = "spark-home"
 description = "Every light, plug, camera, remote and speaker on one page, from your own computer"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = { text = "PolyForm-Noncommercial-1.0.0" }
 dynamic = ["version"]
 dependencies = []
 

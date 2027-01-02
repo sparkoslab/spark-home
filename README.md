@@ -1,5 +1,7 @@
 # Spark Home
 
+[![License: free for personal use](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue)](LICENSE) [![Commercial use: paid license](https://img.shields.io/badge/commercial_use-paid_license-orange)](COMMERCIAL_LICENSE.md)
+
 Every light, plug, camera, speaker and old remote in your house in one app, on your own computer.
 
 No account with us. It talks only to your devices: internet addresses are refused, unless you allow them yourself.
@@ -173,4 +175,8 @@ Found it useful? A star helps other people find it. Something broken? [Open an i
 
 ## License
 
-MIT. The demo pictures are 3D renders. The orb faces come from the Spark Orb V1 firmware; the Night Sky one is drawn from the HYG star database and Stellarium's constellation figures, both [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and that picture is under the same license. Not made by or connected with TP-Link, Bambu Lab or Frigate.
+**Free for personal use**: your home, your home lab, learning and hobby projects, under the [PolyForm Noncommercial License 1.0.0](LICENSE). **If you use it to make money, you need a paid license**: [what counts, and how to get one](COMMERCIAL_LICENSE.md).
+
+Everything up to commit [`8023f5a`](https://github.com/sparkoslab/spark-home/tree/8023f5a) came out under MIT, and those copies stay MIT.
+
+The demo pictures are 3D renders. The orb faces come from the Spark Orb V1 firmware; the Night Sky one is drawn from the HYG star database and Stellarium's constellation figures, both [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and that picture is under the same license. Not made by or connected with TP-Link, Bambu Lab or Frigate.

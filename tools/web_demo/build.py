@@ -80,7 +80,7 @@ AFTER = f"""<footer class="after">
   <section><h2>What you are looking at</h2><p>The real app's page on a made-up house. Tap Theater, then tap it again and everything goes back. Turn the Lab Gimbal under Cams, or press Arrange on Lab Dash.</p><p>The camera pictures are 3D renders, and no real camera is connected.</p></section>
   <section><h2>What is not proven yet</h2><p>Nobody has tried this app with a real bulb, plug, speaker or infrared blaster yet, on a real phone, or on Windows. It was tested with pretend devices and a running Frigate camera server. It is no fire alarm: keep your real smoke alarms.</p></section>
   <section><h2>Use it with your own house</h2><p>Free. It needs a computer at home that stays on, with Python 3.9 or newer. Your phone opens it over your own Wi-Fi. If you like it, a star on GitHub helps other people find it.</p><a class="btn primary" href="{REPO}#use-your-own-devices" target="_blank" rel="noopener">How to install it</a></section>
-  <p class="small">This page stores nothing and sends nothing. A refresh starts the house over. Not made by or connected with TP-Link, Bambu Lab or Frigate. <a href="/">Spark OS Lab</a> · <a href="LICENSE.txt">MIT License</a>, and the Night Sky face is <a href="{REPO}#license" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+  <p class="small">This page stores nothing and sends nothing. A refresh starts the house over. Not made by or connected with TP-Link, Bambu Lab or Frigate. <a href="/">Spark OS Lab</a> · <a href="LICENSE.txt">Free for personal use</a> · <a href="/licensing/">Commercial license</a>, and the Night Sky face is <a href="{REPO}#license" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
 </footer>
 """
 NOSCRIPT = '<noscript><p class="glass">The demo needs JavaScript. <a href="%s">The app\'s page on GitHub</a> has pictures of every screen.</p></noscript>\n' % REPO
@@ -134,7 +134,7 @@ def build(out):
     shutil.copyfile(APP / "web/icon.svg", out / "icon.svg")
     shutil.copyfile(ROOT / "LICENSE", out / "LICENSE.txt")                                # .txt, or a browser downloads it instead of showing it
     shutil.copyfile(HERE / "card.jpg", out / "card.jpg")
-    note = "/* Made by tools/web_demo/build.py in %s. Don't edit this copy. MIT License. */\n" % REPO
+    note = "/* Made by tools/web_demo/build.py in %s. Don't edit this copy. Free for personal use: PolyForm Noncommercial 1.0.0. */\n" % REPO
     app = "const DEMO_DATA = %s;\n%s%s" % (json.dumps(facts(), ensure_ascii=False, separators=(",", ":")), (HERE / "demo.js").read_text(encoding="utf-8"), patched("app.js"))
     for word in ("localStorage", "sessionStorage", "indexedDB", "document.cookie", "sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "fetch(", "getUserMedia", "192.168.", "http://"):
         assert word not in app, "the demo must not contain " + word
