@@ -4,6 +4,8 @@ Every light, plug, camera, speaker and old remote in your house in one app, on y
 
 No account with us. It talks only to your devices: internet addresses are refused, unless you allow them yourself.
 
+**[Try it in your browser](https://sparkoslab.github.io/demo/home/)**, nothing to install: a made-up house. Dim the lamps, set the window AC, tap Theater and tap it again, turn a camera.
+
 ![Spark Home, the demo home](docs/dashboard.jpg)
 
 ## Try it in three commands
@@ -139,14 +141,16 @@ It gets the same checks as a tap on the page, and never camera pictures, address
 | Infrared, ESPHome and Matter plugs, Snapcast, bridges | Pretend devices only, written after the official docs and source. **No real blaster, plug or speaker tried with this app yet**, and the ESPHome file has not been compiled |
 | Tapo and Kasa plugs with TPAP | A pretend plug that does the real encryption. Not tried on a real one with this app |
 | House modes, Assist, MCP | Demo home and pretend devices |
+| Browser demo | The same page with the made-up house in JavaScript. Its answers are compared with this server's, one by one, and it was clicked through in Chromium, Firefox and WebKit |
 | Linux | The demo, in a bare container |
 | A real phone, Safari itself, Windows | Not tried yet |
 
 ```bash
 python3 -m unittest
+python3 tools/web_demo/build.py out/     # rebuild the browser demo (needs Pillow)
 ```
 
-The browser tests need `playwright` with its Chromium, and the Kasa ones need `python-kasa`. Without them they are skipped.
+The browser tests need `playwright` with its Chromium, and the Kasa ones need `python-kasa`. Without them they are skipped. `tests/test_web_demo.py` gives the browser demo and the real server the same long list of taps and compares every answer. It needs Node and Pillow.
 
 ## Add a kind of device
 

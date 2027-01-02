@@ -1,0 +1,25 @@
+/* ---- only in the browser demo ---- */
+:root { --note: 32px; }
+.demobar { position: sticky; top: 0; z-index: 25; height: calc(var(--note) + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 10px 0; background: #171203; color: #ffd27a; font-size: 13.5px; font-weight: 600; line-height: 1.2; text-align: center; box-shadow: inset 0 -1px 0 rgba(255,210,122,.32); }
+#top { top: calc(var(--note) + env(safe-area-inset-top)); padding-top: 12px; }
+/* a finger needs 44 px: the switch keeps its look, its button grows around it */
+button, .btn, .seg button, .chips button, .strip button, .ht .seg button, #roomtabs button, .days button, .gimbal button { min-height: 44px; }
+button.round, .knobs button { width: 44px; height: 44px; min-height: 44px; }
+.toggle { width: 50px; height: 44px; min-height: 44px; } .toggle, .toggle[aria-checked="true"] { background: none; box-shadow: none; }
+.toggle::before { content: ""; position: absolute; inset: 7px 0; border-radius: 99px; background: #000; box-shadow: var(--rim); }
+.toggle[aria-checked="true"]::before { background: radial-gradient(80% 120% at 10% 0, rgba(96,194,255,.62), transparent 90%), linear-gradient(90deg, #0b3a63, #1c86c4); box-shadow: var(--lit); }
+.toggle::after { top: 10px; }
+.sw button { width: 44px; height: 44px; } .sw { gap: 5px; } .days button { width: 44px; flex: 0 1 44px; min-width: 0; } .bare, .bare.small { min-width: 44px; } .bare.small { height: 44px; }
+.tickbox { width: 44px; height: 44px; background: none; box-shadow: none; position: relative; } .tickbox::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--sub); box-shadow: var(--rim); } .tickbox[aria-checked=true] { background: none; box-shadow: none; } .tickbox[aria-checked=true]::before { background: var(--on); box-shadow: var(--lit); } .tickbox .i { position: relative; }
+.ht input[type=range] { height: 44px; margin: -6px 0 -8px; } input[type=range] { height: 44px; } .ht .open { min-height: 44px; }
+.fix summary, .setup summary { min-height: 44px; display: flex; align-items: center; }
+.code { grid-template-columns: 72px minmax(0, 1fr) auto auto; }
+.after { max-width: 1400px; margin: 0 auto; padding: 24px 24px calc(40px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 30px; font-size: 14.5px; }
+.after h2 { font-size: 17px; margin-bottom: 6px; } .after p { color: var(--dim); } .after p + p { margin-top: 8px; } .after .btn { margin-top: 12px; color: #fff; }
+.after .small { grid-column: 1 / -1; font-size: 13px; color: var(--faint); } .after .small a { color: inherit; display: inline-block; padding: 4px 0; }
+noscript p { padding: 16px; margin: 16px 24px; }
+@media (max-width: 900px) { main { padding-bottom: 28px; } .after { grid-template-columns: minmax(0, 1fr); padding: 24px 14px calc(112px + env(safe-area-inset-bottom)); } }
+@media (max-width: 400px) { .demobar { font-size: 13px; letter-spacing: -.01em; } }
+.days { gap: 3px; } .assist section > * { min-width: 0; }
+@media (max-width: 640px) { #demo { display: none; } }
+.code button { min-width: 44px; } @media (max-width: 640px) { .glassorb { width: min(100vw - 120px, 46vh); } }
