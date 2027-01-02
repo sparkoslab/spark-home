@@ -22,7 +22,7 @@ const title = s => s[0].toUpperCase() + s.slice(1);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 
 let skew = 0, days = new Set(), irType = 'ac', irWait = '', irMore = [];
-let H = null, tab = store.get('spark-home-tab') || '', arranging = false, panes = null, S = null, found = null, searching = '', keys = 1, white = {};
+let H = null, tab = arrived() ?? (store.get('spark-home-tab') || ''), landed = false, arranging = false, panes = null, S = null, found = null, searching = '', keys = 1, white = {};
 const held = new Set();                                      // sliders under a finger: news from the server must not move them
 
 // ---- talking to the server ----
@@ -284,8 +284,9 @@ const room = r => `<div class="room" data-k="room-${esc(r)}">${H.devices.filter(
 function draw() {
   if (!H) return;
   const on = switches().filter(d => d.state.on).length, down = H.devices.filter(d => !d.state.online && d.state.error).length;
-  if (!H.devices.length && tab !== '*setup' && !arranging) { tab = '*setup'; openSetup(); }
+  if (!H.devices.length && tab !== '*setup' && !arranging) { tab = '*setup'; openSetup(); } else if (!landed && tab === '*setup') openSetup();
   if (tab && tab !== '*setup' && !H.rooms.includes(tab) && !VIEWS.some(v => v[0] === tab && v[3]())) tab = '';
+  if (!landed) { landed = true; if (!location.hash) history.replaceState(null, '', address(tab)); }
   $('#home').textContent = H.home; document.title = H.home; $('#demo').hidden = !H.demo;
   $('#sum').textContent = !H.devices.length ? 'No devices yet' : `${on ? on + ' on' : 'Everything is off'}${down ? ` · ${down} not answering` : ''}`;
   $('#tabs').hidden = $('#roomtabs').hidden = !H.devices.length;
@@ -300,7 +301,11 @@ function draw() {
   sheet();
   pictures();
 }
-function go(t) { tab = t; arranging = false; panes = null; if (t !== '*setup') store.set('spark-home-tab', t); $('#main').replaceChildren(); draw(); scrollTo(0, 0); }
+// every tab has its own address, so Back, a refresh and a shared link work: #dash, #cams, #room/Kitchen
+function address(t) { return '#' + (t === '' ? 'dash' : t[0] === '*' ? t.slice(1) : 'room/' + encodeURIComponent(t)); }
+function arrived() { const h = location.hash.slice(1); try { return !h ? null : h === 'dash' ? '' : h.startsWith('room/') ? decodeURIComponent(h.slice(5)) : '*' + h; } catch { return ''; } }
+addEventListener('popstate', () => { const t = arrived(); if (!H || t === null) return; found = null; go(t, true); if (t === '*setup') openSetup(); });
+function go(t, back) { if (!back && address(t) !== location.hash) history.pushState(null, '', address(t)); tab = t; arranging = false; panes = null; if (t !== '*setup') store.set('spark-home-tab', t); $('#main').replaceChildren(); draw(); scrollTo(0, 0); }
 
 // ---- camera pictures: a new one about every second, only for what can be seen ----
 const shots = {};
