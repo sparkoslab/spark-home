@@ -173,9 +173,11 @@ It works alone, and with the other [Spark OS Lab](https://sparkoslab.github.io) 
 
 Found it useful? A star helps other people find it. Something broken? [Open an issue](https://github.com/sparkoslab/spark-home/issues), and leave your keys and addresses out of it.
 
+**Building a full homelab dashboard?** See the [Spark Glass UI & Homelab Ops Starter Kit](https://sparkoslab.github.io/kits/#glass-ops), all [Spark OS Lab Field Guides & Kits](https://sparkoslab.github.io/kits/), and our [zero-support desk & homelab 3D print packs](https://sparkoslab.github.io/prints/).
+
 ## License
 
-**Free for personal use**: your home, your home lab, learning and hobby projects, under the [PolyForm Noncommercial License 1.0.0](LICENSE). **If you use it to make money, you need a paid license**: [what counts, and how to get one](COMMERCIAL_LICENSE.md).
+**Free for personal use**: your home, your home lab, learning and hobby projects, under the [PolyForm Noncommercial License 1.0.0](LICENSE). **If you use it to make money, you need a paid license**: [what counts, and how to get one](COMMERCIAL_LICENSE.md) ([sparkoslab.github.io/licensing](https://sparkoslab.github.io/licensing/)).
 
 Everything up to commit [`8023f5a`](https://github.com/sparkoslab/spark-home/tree/8023f5a) came out under MIT, and those copies stay MIT.
 
